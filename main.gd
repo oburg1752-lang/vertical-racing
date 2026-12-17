@@ -152,7 +152,17 @@ func _create_player() -> void:
 	player = Node3D.new()
 	player.position = Vector3(0, 0.0, PLAYER_Z)
 	add_child(player)
-	_build_car(player, Color(0.02, 0.34, 1.0), true)
+	var bmw_scene := load("res://bmw-m4.optimized.glb") as PackedScene
+	if bmw_scene:
+		var bmw_model := bmw_scene.instantiate() as Node3D
+		if bmw_model:
+			bmw_model.scale = Vector3.ONE * 0.2
+			player.add_child(bmw_model)
+		else:
+			_build_car(player, Color(0.02, 0.34, 1.0), true)
+	else:
+		push_warning("BMW model could not be loaded; using fallback car.")
+		_build_car(player, Color(0.02, 0.34, 1.0), true)
 
 func _create_camera() -> void:
 	var camera := Camera3D.new()
