@@ -22,3 +22,7 @@ A portrait 3D mobile racing prototype for Android, built with Godot 4.
 
 ## Android export
 Use Godot's Android export setup to install the export templates and configure an Android export preset. The repository contains the game source; an APK has not been built yet.
+
+
+## 3D model attribution
+The player BMW M4 model is “BMW M4 Competition M Package” by TheRealSRT, sourced from Sketchfab: https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b. Licensed under Creative Commons Attribution 4.0 (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/.
