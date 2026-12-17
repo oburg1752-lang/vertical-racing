@@ -152,7 +152,7 @@ func _create_player() -> void:
 	player = Node3D.new()
 	player.position = Vector3(0, 0.0, PLAYER_Z)
 	add_child(player)
-	var bmw_scene := load("res://bmw-m4.optimized.glb") as PackedScene
+	var bmw_scene := load("res://bmw-m4.glb") as PackedScene
 	if bmw_scene:
 		var bmw_model := bmw_scene.instantiate() as Node3D
 		if bmw_model:
