@@ -211,25 +211,43 @@ func _spawn_obstacle() -> void:
 	obstacles.append(obstacle)
 
 func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
-	_add_box(root, Vector3(1.72, 0.42, 3.05), Vector3(0, 0.58, 0), paint, 0.28)
-	_add_box(root, Vector3(1.42, 0.32, 1.55), Vector3(0, 0.92, -0.22), paint.lightened(0.12), 0.25)
-	_add_box(root, Vector3(1.18, 0.55, 1.28), Vector3(0, 1.18, -0.2), Color(0.055, 0.12, 0.19), 0.18)
-	_add_box(root, Vector3(1.28, 0.10, 0.12), Vector3(0, 1.48, -0.2), paint.darkened(0.15), 0.3)
-	_add_box(root, Vector3(1.78, 0.16, 0.24), Vector3(0, 0.43, -1.48), paint.darkened(0.18), 0.35)
-	_add_box(root, Vector3(1.8, 0.16, 0.22), Vector3(0, 0.48, 1.52), Color(0.08, 0.09, 0.12), 0.35)
-
-	for x in [-0.91, 0.91]:
-		for z in [-0.95, 0.95]:
-			_add_cylinder(root, 0.34, 0.34, 0.22, Vector3(x, 0.38, z), Color(0.018, 0.02, 0.028), 0.9, Vector3(0, 0, 90))
-			_add_cylinder(root, 0.17, 0.17, 0.235, Vector3(x * 1.01, 0.38, z), Color(0.52, 0.58, 0.66), 0.3, Vector3(0, 0, 90))
-
-	for x in [-0.57, 0.57]:
-		var light_color := Color(1.0, 0.94, 0.68) if is_player else Color(1.0, 0.2, 0.12)
-		_add_box(root, Vector3(0.38, 0.14, 0.07), Vector3(x, 0.72, 1.56), light_color, 0.2)
-		_add_box(root, Vector3(0.34, 0.12, 0.07), Vector3(x, 0.72, -1.56), Color(1.0, 0.06, 0.035), 0.25)
-
+	# Player car: a sporty blue BMW-inspired coupe, viewed from behind.
 	if is_player:
-		_add_box(root, Vector3(0.08, 0.06, 1.4), Vector3(0, 0.82, 0), Color(0.04, 0.12, 0.3), 0.3)
+		_add_box(root, Vector3(1.82, 0.48, 3.18), Vector3(0, 0.60, 0), paint, 0.22)
+		_add_box(root, Vector3(1.52, 0.34, 1.72), Vector3(0, 0.98, -0.18), paint.lightened(0.10), 0.2)
+		_add_box(root, Vector3(1.28, 0.58, 1.30), Vector3(0, 1.25, -0.18), Color(0.035, 0.10, 0.17), 0.12)
+		_add_box(root, Vector3(1.34, 0.10, 0.12), Vector3(0, 1.55, -0.18), paint.darkened(0.2), 0.25)
+		_add_box(root, Vector3(1.92, 0.18, 0.25), Vector3(0, 0.42, 1.58), Color(0.045, 0.055, 0.075), 0.28)
+		_add_box(root, Vector3(1.76, 0.12, 0.22), Vector3(0, 0.48, -1.58), paint.darkened(0.22), 0.25)
+		# Rear window, trunk and BMW-style twin exhausts.
+		_add_box(root, Vector3(1.12, 0.34, 0.08), Vector3(0, 1.20, 0.72), Color(0.055, 0.13, 0.20), 0.12)
+		_add_box(root, Vector3(1.58, 0.10, 0.18), Vector3(0, 0.78, 1.63), paint.lightened(0.08), 0.22)
+		for x in [-0.62, 0.62]:
+			_add_cylinder(root, 0.105, 0.105, 0.12, Vector3(x, 0.38, 1.72), Color(0.55, 0.60, 0.66), 0.25, Vector3(90, 0, 0))
+			# Distinctive red L-shaped rear lamps.
+			_add_box(root, Vector3(0.48, 0.12, 0.07), Vector3(x * 1.22, 0.78, 1.63), Color(1.0, 0.035, 0.025), 0.18)
+			_add_box(root, Vector3(0.12, 0.25, 0.07), Vector3(x * 1.57, 0.89, 1.63), Color(1.0, 0.035, 0.025), 0.18)
+		# Small round badge and dark rear diffuser.
+		_add_cylinder(root, 0.13, 0.13, 0.035, Vector3(0, 0.91, 1.66), Color(0.78, 0.84, 0.92), 0.25, Vector3(90, 0, 0))
+		_add_box(root, Vector3(1.05, 0.13, 0.12), Vector3(0, 0.34, 1.65), Color(0.025, 0.03, 0.04), 0.4)
+	else:
+		# Traffic cars remain contrasting red sports cars.
+		_add_box(root, Vector3(1.72, 0.42, 3.05), Vector3(0, 0.58, 0), paint, 0.28)
+		_add_box(root, Vector3(1.42, 0.32, 1.55), Vector3(0, 0.92, -0.22), paint.lightened(0.12), 0.25)
+		_add_box(root, Vector3(1.18, 0.55, 1.28), Vector3(0, 1.18, -0.2), Color(0.055, 0.12, 0.19), 0.18)
+		_add_box(root, Vector3(1.28, 0.10, 0.12), Vector3(0, 1.48, -0.2), paint.darkened(0.15), 0.3)
+		_add_box(root, Vector3(1.78, 0.16, 0.24), Vector3(0, 0.43, -1.48), paint.darkened(0.18), 0.35)
+		_add_box(root, Vector3(1.8, 0.16, 0.22), Vector3(0, 0.48, 1.52), Color(0.08, 0.09, 0.12), 0.35)
+
+	for x in [-0.94, 0.94]:
+		for z in [-1.0, 1.0]:
+			_add_cylinder(root, 0.35, 0.35, 0.23, Vector3(x, 0.39, z), Color(0.018, 0.02, 0.028), 0.9, Vector3(0, 0, 90))
+			_add_cylinder(root, 0.18, 0.18, 0.245, Vector3(x * 1.01, 0.39, z), Color(0.52, 0.58, 0.66), 0.3, Vector3(0, 0, 90))
+
+	if not is_player:
+		for x in [-0.57, 0.57]:
+			_add_box(root, Vector3(0.38, 0.14, 0.07), Vector3(x, 0.72, 1.56), Color(1.0, 0.2, 0.12), 0.2)
+			_add_box(root, Vector3(0.34, 0.12, 0.07), Vector3(x, 0.72, -1.56), Color(1.0, 0.06, 0.035), 0.25)
 
 func _add_box(parent: Node3D, dimensions: Vector3, pos: Vector3, color: Color, roughness: float = 0.72) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
