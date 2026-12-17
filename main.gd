@@ -116,7 +116,7 @@ func _create_ui() -> void:
 	hint.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(hint)
 
-func _make_control_button(parent: Control, caption: String, offset: Vector2) -> Button:
+func _make_control_button(parent: Node, caption: String, offset: Vector2) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
