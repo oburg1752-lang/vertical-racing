@@ -98,10 +98,10 @@ func _setup_world() -> void:
 	add_child(sun)
 
 func _create_road() -> void:
-	_add_box(self, Vector3(8.0, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
+	_add_box(self, Vector3(9.2, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
 	_add_box(self, Vector3(40.0, 0.2, 110.0), Vector3(0, -0.5, -44), Color(0.20, 0.48, 0.19), 1.0)
 
-	for x in [-4.25, 4.25]:
+	for x in [-4.85, 4.85]:
 		_add_box(self, Vector3(0.55, 0.12, 110.0), Vector3(x, -0.015, -44), Color(0.88, 0.18, 0.12), 0.8)
 		_add_box(self, Vector3(0.18, 0.14, 110.0), Vector3(x, 0.035, -44), Color(1.0, 0.88, 0.2), 0.65)
 
@@ -125,7 +125,7 @@ func _create_scenery() -> void:
 			scenery.append(tree)
 
 			var marker := Node3D.new()
-			marker.position = Vector3(side * 5.15, 0.0, z - 5.0)
+			marker.position = Vector3(side * 5.65, 0.0, z - 5.0)
 			add_child(marker)
 			_add_box(marker, Vector3(0.16, 0.65, 0.18), Vector3(0, 0.32, 0), Color(0.78, 0.82, 0.88), 0.45)
 			_add_box(marker, Vector3(0.48, 0.12, 0.22), Vector3(0, 0.64, 0), Color(1.0, 0.78, 0.18), 0.35)
@@ -145,9 +145,9 @@ func _create_player() -> void:
 
 func _create_camera() -> void:
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 7.2, 12.8)
-	camera.look_at(Vector3(0, 0.65, -8.0), Vector3.UP)
-	camera.fov = 66.0
+	camera.position = Vector3(0, 8.0, 18.0)
+	camera.look_at(Vector3(0, 0.7, -2.5), Vector3.UP)
+	camera.fov = 76.0
 	camera.far = 150.0
 	add_child(camera)
 	camera.current = true
