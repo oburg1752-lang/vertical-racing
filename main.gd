@@ -102,8 +102,8 @@ func _create_ui() -> void:
 	message_label.add_theme_font_size_override("font_size", 30)
 	message_label.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(message_label)
-	left_button = _make_control_button(layer, "◀", Vector2(22, -112))
-	right_button = _make_control_button(layer, "▶", Vector2(-122, -112))
+	left_button = _make_control_button(layer, "◀", Vector2(22, -112), Control.PRESET_BOTTOM_LEFT)
+	right_button = _make_control_button(layer, "▶", Vector2(-122, -112), Control.PRESET_BOTTOM_RIGHT)
 	left_button.pressed.connect(func(): _change_lane(-1))
 	right_button.pressed.connect(func(): _change_lane(1))
 	var hint := Label.new()
@@ -116,10 +116,10 @@ func _create_ui() -> void:
 	hint.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(hint)
 
-func _make_control_button(parent: Node, caption: String, offset: Vector2) -> Button:
+func _make_control_button(parent: Node, caption: String, offset: Vector2, anchor: int) -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.set_anchors_preset(anchor)
 	button.position = offset
 	button.size = Vector2(100, 88)
 	button.add_theme_font_size_override("font_size", 38)
