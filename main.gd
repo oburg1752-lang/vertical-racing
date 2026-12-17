@@ -99,11 +99,12 @@ func _setup_world() -> void:
 
 func _create_road() -> void:
 	_add_box(self, Vector3(9.2, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
-	_add_box(self, Vector3(40.0, 0.2, 110.0), Vector3(0, -0.5, -44), Color(0.20, 0.48, 0.19), 1.0)
+	_add_box(self, Vector3(60.0, 0.2, 110.0), Vector3(0, -0.5, -44), Color(0.20, 0.48, 0.19), 1.0)
 
 	for x in [-4.85, 4.85]:
-		_add_box(self, Vector3(0.55, 0.12, 110.0), Vector3(x, -0.015, -44), Color(0.88, 0.18, 0.12), 0.8)
-		_add_box(self, Vector3(0.18, 0.14, 110.0), Vector3(x, 0.035, -44), Color(1.0, 0.88, 0.2), 0.65)
+		_add_box(self, Vector3(0.62, 0.14, 110.0), Vector3(x, -0.015, -44), Color(0.82, 0.12, 0.10), 0.78)
+		_add_box(self, Vector3(0.20, 0.16, 110.0), Vector3(x, 0.045, -44), Color(1.0, 0.86, 0.18), 0.55)
+		_add_box(self, Vector3(0.12, 0.035, 110.0), Vector3(x * 0.91, 0.04, -44), Color(0.92, 0.94, 0.98), 0.6)
 
 	for i in range(ROAD_DASH_COUNT):
 		var z := -92.0 + float(i) * 12.0
@@ -111,7 +112,7 @@ func _create_road() -> void:
 			var dash := Node3D.new()
 			dash.position = Vector3(x, 0.015, z)
 			add_child(dash)
-			_add_box(dash, Vector3(0.11, 0.045, 4.2), Vector3.ZERO, Color(0.94, 0.97, 1.0), 0.55)
+			_add_box(dash, Vector3(0.13, 0.05, 4.8), Vector3.ZERO, Color(0.98, 0.99, 1.0), 0.48)
 			road_dashes.append(dash)
 
 func _create_scenery() -> void:
@@ -130,6 +131,16 @@ func _create_scenery() -> void:
 			_add_box(marker, Vector3(0.16, 0.65, 0.18), Vector3(0, 0.32, 0), Color(0.78, 0.82, 0.88), 0.45)
 			_add_box(marker, Vector3(0.48, 0.12, 0.22), Vector3(0, 0.64, 0), Color(1.0, 0.78, 0.18), 0.35)
 			scenery.append(marker)
+
+			# Repeating metal guardrail with support posts.
+			var rail := Node3D.new()
+			rail.position = Vector3(side * 5.55, 0.0, z)
+			add_child(rail)
+			_add_box(rail, Vector3(0.16, 0.16, 13.0), Vector3(0, 0.82, 0), Color(0.66, 0.72, 0.78), 0.32)
+			_add_box(rail, Vector3(0.12, 0.12, 13.0), Vector3(0, 1.08, 0), Color(0.84, 0.88, 0.92), 0.28)
+			for post_z in [-5.0, 0.0, 5.0]:
+				_add_box(rail, Vector3(0.14, 0.9, 0.16), Vector3(0, 0.48, post_z), Color(0.42, 0.48, 0.54), 0.45)
+			scenery.append(rail)
 
 func _build_tree(root: Node3D, leaf_color: Color) -> void:
 	_add_cylinder(root, 0.18, 0.22, 1.35, Vector3(0, 0.68, 0), Color(0.32, 0.16, 0.07), 1.0)
@@ -207,7 +218,12 @@ func _spawn_obstacle() -> void:
 	var obstacle := Node3D.new()
 	obstacle.position = Vector3(LANES[randi_range(0, 2)], 0.0, -58.0)
 	add_child(obstacle)
-	_build_car(obstacle, Color(1.0, 0.19, 0.08), false)
+	var traffic_colors: Array[Color] = [
+		Color(0.92, 0.12, 0.08), Color(0.95, 0.68, 0.08),
+		Color(0.08, 0.48, 0.92), Color(0.82, 0.86, 0.9),
+		Color(0.10, 0.12, 0.16), Color(0.12, 0.62, 0.34)
+	]
+	_build_car(obstacle, traffic_colors[randi_range(0, traffic_colors.size() - 1)], false)
 	obstacles.append(obstacle)
 
 func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
@@ -238,19 +254,30 @@ func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
 		_add_box(root, Vector3(1.72, 0.07, 0.16), Vector3(0, 1.22, 1.35), Color(0.025, 0.035, 0.05), 0.28)
 
 	else:
-		# Traffic cars remain contrasting red sports cars.
-		_add_box(root, Vector3(1.72, 0.42, 3.05), Vector3(0, 0.58, 0), paint, 0.28)
-		_add_box(root, Vector3(1.42, 0.32, 1.55), Vector3(0, 0.92, -0.22), paint.lightened(0.12), 0.25)
-		_add_box(root, Vector3(1.18, 0.55, 1.28), Vector3(0, 1.18, -0.2), Color(0.055, 0.12, 0.19), 0.18)
-		_add_box(root, Vector3(1.28, 0.10, 0.12), Vector3(0, 1.48, -0.2), paint.darkened(0.15), 0.3)
-		_add_box(root, Vector3(1.78, 0.16, 0.24), Vector3(0, 0.43, -1.48), paint.darkened(0.18), 0.35)
-		_add_box(root, Vector3(1.8, 0.16, 0.22), Vector3(0, 0.48, 1.52), Color(0.08, 0.09, 0.12), 0.35)
+		# Rounded traffic-car body, roof and hood; cars approach front-first.
+		var body_length := randf_range(2.85, 3.25)
+		var body_width := randf_range(1.62, 1.82)
+		_add_sphere(root, Vector3(0, 0.58, 0), Vector3(body_width, 0.82, body_length), paint)
+		_add_sphere(root, Vector3(0, 0.93, -0.35), Vector3(body_width * 0.76, 0.68, 1.58), paint.lightened(0.08))
+		_add_box(root, Vector3(body_width * 0.68, 0.46, 0.09), Vector3(0, 1.13, -0.28), Color(0.025, 0.075, 0.12), 0.12)
+		_add_box(root, Vector3(body_width * 0.72, 0.42, 0.09), Vector3(0, 1.12, 0.62), Color(0.025, 0.07, 0.11), 0.12)
+		_add_sphere(root, Vector3(0, 0.66, -1.20), Vector3(body_width * 0.92, 0.38, 0.78), paint.lightened(0.04))
+		_add_box(root, Vector3(body_width * 0.92, 0.24, 0.20), Vector3(0, 0.43, -1.55), paint.darkened(0.12), 0.3)
+		# Dark front grille with bright headlights facing the player.
+		_add_box(root, Vector3(0.68, 0.22, 0.07), Vector3(0, 0.66, -1.64), Color(0.018, 0.024, 0.035), 0.3)
+		for x in [-0.62, 0.62]:
+			_add_box(root, Vector3(0.38, 0.14, 0.075), Vector3(x, 0.83, -1.62), Color(0.92, 0.97, 1.0), 0.18)
+			_add_box(root, Vector3(0.34, 0.11, 0.07), Vector3(x, 0.55, 1.56), Color(1.0, 0.035, 0.025), 0.2)
+		_add_box(root, Vector3(0.14, 0.16, 0.22), Vector3(-body_width * 0.54, 0.91, -0.48), paint.darkened(0.18), 0.3)
+		_add_box(root, Vector3(0.14, 0.16, 0.22), Vector3(body_width * 0.54, 0.91, -0.48), paint.darkened(0.18), 0.3)
 
-	for x in [-1.02, 1.02]:
+	var wheel_x := 1.02 if is_player else 0.94
+	var wheel_radius := 0.37 if is_player else 0.32
+	for x in [-wheel_x, wheel_x]:
 		for z in [-1.0, 1.0]:
-			_add_cylinder(root, 0.37, 0.37, 0.25, Vector3(x, 0.39, z), Color(0.012, 0.014, 0.02), 0.9, Vector3(0, 0, 90))
-			_add_cylinder(root, 0.21, 0.21, 0.27, Vector3(x * 1.01, 0.39, z), Color(0.58, 0.63, 0.70), 0.28, Vector3(0, 0, 90))
-			_add_cylinder(root, 0.07, 0.07, 0.28, Vector3(x * 1.01, 0.39, z), Color(0.10, 0.12, 0.15), 0.35, Vector3(0, 0, 90))
+			_add_cylinder(root, wheel_radius, wheel_radius, 0.25, Vector3(x, 0.39, z), Color(0.012, 0.014, 0.02), 0.9, Vector3(0, 0, 90))
+			_add_cylinder(root, wheel_radius * 0.58, wheel_radius * 0.58, 0.27, Vector3(x * 1.01, 0.39, z), Color(0.58, 0.63, 0.70), 0.28, Vector3(0, 0, 90))
+			_add_cylinder(root, wheel_radius * 0.19, wheel_radius * 0.19, 0.28, Vector3(x * 1.01, 0.39, z), Color(0.10, 0.12, 0.15), 0.35, Vector3(0, 0, 90))
 
 	if not is_player:
 		for x in [-0.57, 0.57]:
