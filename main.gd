@@ -213,23 +213,30 @@ func _spawn_obstacle() -> void:
 func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
 	# Player car: a sporty blue BMW-inspired coupe, viewed from behind.
 	if is_player:
-		_add_box(root, Vector3(1.82, 0.48, 3.18), Vector3(0, 0.60, 0), paint, 0.22)
-		_add_box(root, Vector3(1.52, 0.34, 1.72), Vector3(0, 0.98, -0.18), paint.lightened(0.10), 0.2)
-		_add_box(root, Vector3(1.28, 0.58, 1.30), Vector3(0, 1.25, -0.18), Color(0.035, 0.10, 0.17), 0.12)
-		_add_box(root, Vector3(1.34, 0.10, 0.12), Vector3(0, 1.55, -0.18), paint.darkened(0.2), 0.25)
-		_add_box(root, Vector3(1.92, 0.18, 0.25), Vector3(0, 0.42, 1.58), Color(0.045, 0.055, 0.075), 0.28)
-		_add_box(root, Vector3(1.76, 0.12, 0.22), Vector3(0, 0.48, -1.58), paint.darkened(0.22), 0.25)
-		# Rear window, trunk and BMW-style twin exhausts.
-		_add_box(root, Vector3(1.12, 0.34, 0.08), Vector3(0, 1.20, 0.72), Color(0.055, 0.13, 0.20), 0.12)
-		_add_box(root, Vector3(1.58, 0.10, 0.18), Vector3(0, 0.78, 1.63), paint.lightened(0.08), 0.22)
-		for x in [-0.62, 0.62]:
-			_add_cylinder(root, 0.105, 0.105, 0.12, Vector3(x, 0.38, 1.72), Color(0.55, 0.60, 0.66), 0.25, Vector3(90, 0, 0))
-			# Distinctive red L-shaped rear lamps.
-			_add_box(root, Vector3(0.48, 0.12, 0.07), Vector3(x * 1.22, 0.78, 1.63), Color(1.0, 0.035, 0.025), 0.18)
-			_add_box(root, Vector3(0.12, 0.25, 0.07), Vector3(x * 1.57, 0.89, 1.63), Color(1.0, 0.035, 0.025), 0.18)
-		# Small round badge and dark rear diffuser.
-		_add_cylinder(root, 0.13, 0.13, 0.035, Vector3(0, 0.91, 1.66), Color(0.78, 0.84, 0.92), 0.25, Vector3(90, 0, 0))
-		_add_box(root, Vector3(1.05, 0.13, 0.12), Vector3(0, 0.34, 1.65), Color(0.025, 0.03, 0.04), 0.4)
+		# Rounded, wider BMW M4-inspired rear silhouette.
+		_add_sphere(root, Vector3(0, 0.62, 0.0), Vector3(2.18, 0.88, 3.55), paint)
+		_add_sphere(root, Vector3(0, 0.92, -0.42), Vector3(1.62, 0.78, 1.78), paint.lightened(0.08))
+		# Broad rear shoulders / wheel arches.
+		for x in [-0.91, 0.91]:
+			_add_sphere(root, Vector3(x, 0.57, 0.48), Vector3(0.62, 0.72, 1.48), paint.darkened(0.04))
+		# Sloping rear glass and roof.
+		_add_box(root, Vector3(1.28, 0.08, 0.10), Vector3(0, 1.48, -0.78), paint.darkened(0.18), 0.25)
+		_add_box(root, Vector3(1.28, 0.42, 0.10), Vector3(0, 1.22, 0.48), Color(0.025, 0.075, 0.12), 0.12)
+		_add_box(root, Vector3(1.70, 0.10, 0.20), Vector3(0, 0.82, 1.57), paint.lightened(0.12), 0.2)
+		# Rear bumper and dark lower diffuser.
+		_add_box(root, Vector3(1.92, 0.28, 0.28), Vector3(0, 0.48, 1.58), paint.darkened(0.12), 0.3)
+		_add_box(root, Vector3(1.42, 0.16, 0.18), Vector3(0, 0.30, 1.68), Color(0.018, 0.022, 0.03), 0.35)
+		# BMW M-style L-shaped rear lights.
+		for x in [-0.70, 0.70]:
+			_add_box(root, Vector3(0.48, 0.13, 0.075), Vector3(x, 0.88, 1.70), Color(1.0, 0.025, 0.018), 0.18)
+			_add_box(root, Vector3(0.13, 0.25, 0.075), Vector3(x * 1.48, 0.99, 1.70), Color(1.0, 0.025, 0.018), 0.18)
+		# Four metallic exhaust tips, two on each side.
+		for x in [-0.70, -0.48, 0.48, 0.70]:
+			_add_cylinder(root, 0.085, 0.085, 0.13, Vector3(x, 0.39, 1.77), Color(0.62, 0.67, 0.73), 0.22, Vector3(90, 0, 0))
+		# Small central badge and subtle rear spoiler.
+		_add_cylinder(root, 0.12, 0.12, 0.04, Vector3(0, 0.96, 1.72), Color(0.82, 0.86, 0.92), 0.2, Vector3(90, 0, 0))
+		_add_box(root, Vector3(1.72, 0.07, 0.16), Vector3(0, 1.22, 1.35), Color(0.025, 0.035, 0.05), 0.28)
+
 	else:
 		# Traffic cars remain contrasting red sports cars.
 		_add_box(root, Vector3(1.72, 0.42, 3.05), Vector3(0, 0.58, 0), paint, 0.28)
@@ -239,10 +246,11 @@ func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
 		_add_box(root, Vector3(1.78, 0.16, 0.24), Vector3(0, 0.43, -1.48), paint.darkened(0.18), 0.35)
 		_add_box(root, Vector3(1.8, 0.16, 0.22), Vector3(0, 0.48, 1.52), Color(0.08, 0.09, 0.12), 0.35)
 
-	for x in [-0.94, 0.94]:
+	for x in [-1.02, 1.02]:
 		for z in [-1.0, 1.0]:
-			_add_cylinder(root, 0.35, 0.35, 0.23, Vector3(x, 0.39, z), Color(0.018, 0.02, 0.028), 0.9, Vector3(0, 0, 90))
-			_add_cylinder(root, 0.18, 0.18, 0.245, Vector3(x * 1.01, 0.39, z), Color(0.52, 0.58, 0.66), 0.3, Vector3(0, 0, 90))
+			_add_cylinder(root, 0.37, 0.37, 0.25, Vector3(x, 0.39, z), Color(0.012, 0.014, 0.02), 0.9, Vector3(0, 0, 90))
+			_add_cylinder(root, 0.21, 0.21, 0.27, Vector3(x * 1.01, 0.39, z), Color(0.58, 0.63, 0.70), 0.28, Vector3(0, 0, 90))
+			_add_cylinder(root, 0.07, 0.07, 0.28, Vector3(x * 1.01, 0.39, z), Color(0.10, 0.12, 0.15), 0.35, Vector3(0, 0, 90))
 
 	if not is_player:
 		for x in [-0.57, 0.57]:
