@@ -279,11 +279,6 @@ func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
 			_add_cylinder(root, wheel_radius * 0.58, wheel_radius * 0.58, 0.27, Vector3(x * 1.01, 0.39, z), Color(0.58, 0.63, 0.70), 0.28, Vector3(0, 0, 90))
 			_add_cylinder(root, wheel_radius * 0.19, wheel_radius * 0.19, 0.28, Vector3(x * 1.01, 0.39, z), Color(0.10, 0.12, 0.15), 0.35, Vector3(0, 0, 90))
 
-	if not is_player:
-		for x in [-0.57, 0.57]:
-			_add_box(root, Vector3(0.38, 0.14, 0.07), Vector3(x, 0.72, 1.56), Color(1.0, 0.2, 0.12), 0.2)
-			_add_box(root, Vector3(0.34, 0.12, 0.07), Vector3(x, 0.72, -1.56), Color(1.0, 0.06, 0.035), 0.25)
-
 func _add_box(parent: Node3D, dimensions: Vector3, pos: Vector3, color: Color, roughness: float = 0.72) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
