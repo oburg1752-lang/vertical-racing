@@ -15,6 +15,7 @@ var grass_mat: StandardMaterial3D
 var wood_mat: StandardMaterial3D
 var water_mat: StandardMaterial3D
 var park_mat: StandardMaterial3D
+var roof_mat: StandardMaterial3D
 
 func _ready() -> void:
     _materials()
@@ -34,6 +35,7 @@ func _materials() -> void:
     wood_mat = _mat(Color(0.17,0.29,0.15), 1.0)
     water_mat = _mat(Color(0.12,0.31,0.40), 0.25)
     park_mat = _mat(Color(0.29,0.40,0.24), 1.0)
+    roof_mat = _mat(Color(0.34,0.19,0.13), 0.95)
     for c in [Color(0.72,0.67,0.57),Color(0.78,0.74,0.66),Color(0.63,0.61,0.54),Color(0.82,0.78,0.69),Color(0.68,0.63,0.55)]:
         house_mats.append(_mat(c, 0.92))
 
@@ -180,14 +182,12 @@ func _building(ring: Array,tags: Dictionary) -> void:
     if poly.size()>2 and poly[0].distance_to(poly[-1])<0.1: poly.remove_at(poly.size()-1)
     if poly.size()<3: return
     var h := _height(tags)
-    var roof := Geometry2D.triangulate_polygon(poly)
-    if roof.is_empty(): return
     var verts := PackedVector3Array()
     var norms := PackedVector3Array()
     var inds := PackedInt32Array()
-    for idx in roof:
-        var v: Vector2=poly[idx]
-        verts.append(Vector3(v.x,h+0.06,v.y)); norms.append(Vector3.UP); inds.append(inds.size())
+    var center := Vector2.ZERO
+    for p in poly: center += p
+    center /= float(poly.size())
     for i in range(poly.size()):
         var a: Vector2=poly[i]
         var b: Vector2=poly[(i+1)%poly.size()]
@@ -205,6 +205,26 @@ func _building(ring: Array,tags: Dictionary) -> void:
     node.mesh=mesh
     node.material_override=house_mats[int(tags.get("osm_id",0))%house_mats.size()]
     add_child(node)
+    # Approximate pitched hip roof above the exact OSM building footprint.
+    var roof_st := SurfaceTool.new()
+    roof_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var roof_peak := Vector3(center.x,h+1.15,center.y)
+    for i in range(poly.size()):
+        var a2: Vector2=poly[i]
+        var b2: Vector2=poly[(i+1)%poly.size()]
+        var a3 := Vector3(a2.x,h,a2.y)
+        var b3 := Vector3(b2.x,h,b2.y)
+        var normal := (b3-a3).cross(roof_peak-a3).normalized()
+        roof_st.set_normal(normal); roof_st.add_vertex(a3)
+        roof_st.set_normal(normal); roof_st.add_vertex(b3)
+        roof_st.set_normal(normal); roof_st.add_vertex(roof_peak)
+    var roof_mesh := roof_st.commit()
+    if roof_mesh != null:
+        var roof_node := MeshInstance3D.new()
+        roof_node.name = "Approximate pitched roof"
+        roof_node.mesh = roof_mesh
+        roof_node.material_override = roof_mat
+        add_child(roof_node)
 
 func _height(tags: Dictionary) -> float:
     var h:=str(tags.get("height","")).replace("m","").strip_edges()
