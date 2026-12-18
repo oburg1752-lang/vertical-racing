@@ -346,13 +346,13 @@ func _setup_vehicle() -> void:
             var wheel := VehicleWheel3D.new()
             wheel.position = Vector3(x, -0.12, z)
             wheel.wheel_radius = 0.34
-            wheel.wheel_rest_length = 0.18
-            wheel.suspension_stiffness = 42.0
-            wheel.suspension_max_force = 14000.0
+            wheel.wheel_rest_length = 0.22
+            wheel.suspension_stiffness = 30.0
+            wheel.suspension_max_force = 18000.0
             wheel.damping_compression = 0.55
             wheel.damping_relaxation = 0.72
             wheel.wheel_roll_influence = 0.025
-            wheel.wheel_friction_slip = 1.6
+            wheel.wheel_friction_slip = 3.0
             wheel.use_as_traction = z > 0.0
             wheel.use_as_steering = z < 0.0
             player_car.add_child(wheel)
@@ -391,16 +391,16 @@ func _add_car_box(parent: Node3D, part_name: String, dimensions: Vector3, at: Ve
     part.material_override = mat
     parent.add_child(part)
 
-func _process(_delta: float) -> void:
+func _physics_process(_delta: float) -> void:
     if player_car == null:
         return
-    var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
+    var steer := Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
     var speed := player_car.linear_velocity.length()
-    var steering_limit := lerpf(0.42, 0.16, clampf(speed / 22.0, 0.0, 1.0))
+    var steering_limit := lerpf(0.48, 0.18, clampf(speed / 28.0, 0.0, 1.0))
     player_car.steering = move_toward(player_car.steering, steer * steering_limit, _delta * 2.8)
     # VehicleBody3D moves forward along its local -Z axis: positive force is forward.
-    player_car.engine_force = Input.get_action_strength("accelerate") * 110.0
-    player_car.brake = Input.get_action_strength("brake") * 60.0
+    player_car.engine_force = Input.get_action_strength("accelerate") * 900.0
+    player_car.brake = Input.get_action_strength("brake") * 90.0
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
