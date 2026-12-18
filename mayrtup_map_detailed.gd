@@ -47,6 +47,16 @@ func _ground() -> void:
     g.material_override = ground_mat
     add_child(g)
 
+func _coord_lon(p) -> float:
+    if p is Array:
+        return float(p[0])
+    return float(p.get("lon", 0.0))
+
+func _coord_lat(p) -> float:
+    if p is Array:
+        return float(p[1])
+    return float(p.get("lat", 0.0))
+
 func _local(lon: float, lat: float) -> Vector3:
     var x := (lon-center_lon)*111320.0*cos(deg_to_rad(center_lat))
     var z := -(lat-center_lat)*110540.0
@@ -113,8 +123,8 @@ func _road(coords: Array,tags: Dictionary) -> void:
     for i in range(coords.size()-1):
         var da: Dictionary = coords[i]
         var db: Dictionary = coords[i+1]
-        var a := _local(float(da.lon),float(da.lat))
-        var b := _local(float(db.lon),float(db.lat))
+        var a := _local(_coord_lon(da),_coord_lat(da))
+        var b := _local(_coord_lon(db),_coord_lat(db))
         var d := Vector2(b.x-a.x,b.z-a.z)
         if d.length_squared()<0.01: continue
         d=d.normalized()
@@ -130,7 +140,7 @@ func _tri(a: Vector3,b: Vector3,c: Vector3) -> void:
 func _polygon_mesh(ring: Array,y: float,material: Material,node_name: String) -> void:
     var poly := PackedVector2Array()
     for p in ring:
-        var v := _local(float(p.lon),float(p.lat))
+        var v := _local(_coord_lon(p),_coord_lat(p))
         poly.append(Vector2(v.x,v.z))
     if poly.size()>2 and poly[0].distance_to(poly[-1])<0.1: poly.remove_at(poly.size()-1)
     if poly.size()<3: return
