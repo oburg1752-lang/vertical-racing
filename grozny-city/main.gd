@@ -320,9 +320,11 @@ func _setup_vehicle() -> void:
     player_car = VehicleBody3D.new()
     player_car.name = "VAZ_2107_Player"
     player_car.mass = 1350.0
-    player_car.position = Vector3(8.0, 0.55, 8.0)
-    player_car.angular_damp = 2.8
-    player_car.linear_damp = 0.12
+    player_car.position = Vector3(8.0, 0.75, 8.0)
+    player_car.angular_damp = 3.5
+    player_car.linear_damp = 0.18
+    player_car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+    player_car.center_of_mass = Vector3(0.0, -0.35, 0.0)
     add_child(player_car)
 
     # Procedural sedan blockout with separate hood, cabin, glass, bumpers and lights.
@@ -381,7 +383,7 @@ func _add_car_box(parent: Node3D, part_name: String, dimensions: Vector3, at: Ve
     var mesh := BoxMesh.new()
     mesh.size = dimensions
     part.mesh = mesh
-    part.position = at + Vector3(0.0, 0.65, 0.0)
+    part.position = at
     var mat := StandardMaterial3D.new()
     mat.albedo_color = color
     mat.metallic = metal
@@ -394,11 +396,11 @@ func _process(_delta: float) -> void:
         return
     var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
     var speed := player_car.linear_velocity.length()
-    var steering_limit := lerpf(0.30, 0.11, clampf(speed / 24.0, 0.0, 1.0))
-    player_car.steering = move_toward(player_car.steering, steer * steering_limit, _delta * 1.8)
-    # VehicleBody3D's physics forward is +Z; this car model faces -Z.
-    player_car.engine_force = -Input.get_action_strength("accelerate") * 42.0
-    player_car.brake = Input.get_action_strength("brake") * 34.0
+    var steering_limit := lerpf(0.42, 0.16, clampf(speed / 22.0, 0.0, 1.0))
+    player_car.steering = move_toward(player_car.steering, steer * steering_limit, _delta * 2.8)
+    # VehicleBody3D moves forward along its local -Z axis: positive force is forward.
+    player_car.engine_force = Input.get_action_strength("accelerate") * 110.0
+    player_car.brake = Input.get_action_strength("brake") * 60.0
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
@@ -409,6 +411,14 @@ func _setup_ui() -> void:
     panel.anchor_right = 0.62
     panel.anchor_bottom = 0.12
     layer.add_child(panel)
+    var restart_button := Button.new()
+    restart_button.text = "↻ НАЧАТЬ ЗАНОВО"
+    restart_button.anchor_left = 0.70
+    restart_button.anchor_top = 0.025
+    restart_button.anchor_right = 0.98
+    restart_button.anchor_bottom = 0.12
+    restart_button.pressed.connect(_respawn_vehicle)
+    layer.add_child(restart_button)
     status_label = Label.new()
     status_label.text = "GROZNY CITY • запуск…"
     panel.add_child(status_label)
@@ -433,3 +443,23 @@ func _add_hold_button(parent: Control, caption: String, action: String) -> void:
     parent.add_child(button)
     button.button_down.connect(func(): Input.action_press(action))
     button.button_up.connect(func(): Input.action_release(action))
+    button.mouse_exited.connect(func():
+        if Input.is_action_pressed(action):
+            Input.action_release(action)
+    )
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
+        _respawn_vehicle()
+
+func _respawn_vehicle() -> void:
+    if player_car == null:
+        return
+    # Return the car to its initial position and clear accumulated physics.
+    player_car.global_transform = Transform3D(Basis.IDENTITY, Vector3(8.0, 0.75, 8.0))
+    player_car.linear_velocity = Vector3.ZERO
+    player_car.angular_velocity = Vector3.ZERO
+    player_car.steering = 0.0
+    player_car.engine_force = 0.0
+    player_car.brake = 0.0
+    player_car.sleeping = false
