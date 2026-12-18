@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Detailed OpenStreetMap extract for the full Mayrtup village."""
+"""Detailed OpenStreetMap extract around A.A. Davletmurzaeva Street, Mayrtup."""
 # Includes building ways, addressable features, and outer footprints of mapped relations.
 import json, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "maps"
-# Expanded Mayrtup area (~6.7 x 6.7 km): village plus the surrounding road network.
-# Coordinates are WGS84; this is a download rectangle, not an administrative boundary.
-BBOX = (43.1740, 46.0910, 43.2340, 46.1740)  # south, west, north, east
-VILLAGE_WAY = 198585178
+# Focus area: 1 km radius around the user-confirmed point on A.A. Davletmurzaeva Street.
+# A rectangular Overpass bbox is used; the game origin is the exact center point.
+import math
+CENTER_LAT = 43.194565
+CENTER_LON = 46.139272
+RADIUS_M = 1000.0
+LAT_DELTA = RADIUS_M / 110540.0
+LON_DELTA = RADIUS_M / (111320.0 * math.cos(math.radians(CENTER_LAT)))
+BBOX = (CENTER_LAT-LAT_DELTA, CENTER_LON-LON_DELTA, CENTER_LAT+LAT_DELTA, CENTER_LON+LON_DELTA)  # south, west, north, east
 SERVERS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
@@ -43,8 +48,7 @@ def main():
     box = f"{s},{w},{n},{e}"
     query = f"""[out:json][timeout:200];
 (
- way({VILLAGE_WAY});
- way["highway"]({box});
+  way["highway"]({box});
  way["building"]({box});
  relation["building"]({box});
  node["building"]({box});
@@ -144,7 +148,7 @@ out body geom;"""
     geo = {"type":"FeatureCollection","name":"OBURG1752 — Майртуп",
            "bbox":[w,s,e,n],"features":features,
            "metadata":{"source":"© OpenStreetMap contributors","license":"ODbL",
-                       "center":[46.13238,43.20411],"village_osm_way_id":VILLAGE_WAY,
+                       "center":[CENTER_LON,CENTER_LAT],"focus":"A.A. Davletmurzaeva Street, Mayrtup","radius_m":RADIUS_M,
                        "bbox_south_west_north_east":list(BBOX),"feature_counts":counts}}
     (OUT / "mayrtup.geojson").write_text(json.dumps(geo, ensure_ascii=False), encoding="utf-8")
     print(f"Saved {len(features)} map features. Counts: {json.dumps(counts, ensure_ascii=False)}")
