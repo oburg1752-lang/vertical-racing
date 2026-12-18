@@ -3,7 +3,7 @@
 config_version=5
 
 [application]
-config/name="VERTICAL RACING"
+config/name="OBURG1752 RACING"
 run/main_scene="res://Main.tscn"
 
 [display]
@@ -18,7 +18,7 @@ window/handheld/orientation=0
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.42, 0.68, 0.9, 1)
+environment/defaults/default_clear_color=Color(0.008, 0.006, 0.025, 1)
 
 [input]
 move_left={
