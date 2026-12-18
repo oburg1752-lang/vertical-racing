@@ -3,7 +3,7 @@ extends Node3D
 # OBURG1752: CITY RUSH — a fresh mobile-friendly 3D arcade racing game.
 const TRACK_RADIUS := 112.0
 const TRACK_WIDTH := 24.0
-const TRACK_SEGMENTS := 160
+const TRACK_SEGMENTS := 120
 const LAPS_TO_WIN := 3
 const MAX_SPEED := 72.0
 const ACCELERATION := 28.0
@@ -160,7 +160,7 @@ func _build_track() -> void:
         for sign in [-1.0, 1.0]:
             var edge_line := _mesh_box(self, Vector3(2.2, 0.035, 0.24), mid + side * sign * (TRACK_WIDTH * 0.5 - 0.7), edge_mat)
             edge_line.rotation.y = -a
-        if i % 4 == 0:
+        if i % 8 == 0:
             var center_line := _mesh_box(self, Vector3(1.8, 0.025, 0.16), mid, line_mat)
             center_line.rotation.y = -a
     _build_barriers()
@@ -168,7 +168,7 @@ func _build_track() -> void:
 func _build_barriers() -> void:
     var red := _mat(Color(0.78, 0.08, 0.07), 0.15, 0.38)
     var white := _mat(Color(0.88, 0.9, 0.92), 0.1, 0.4)
-    for i in range(0, TRACK_SEGMENTS, 2):
+    for i in range(0, TRACK_SEGMENTS, 3):
         var a := TAU * float(i) / TRACK_SEGMENTS
         var center := Vector3(cos(a) * TRACK_RADIUS, 1.1, sin(a) * TRACK_RADIUS)
         var tangent := Vector3(-sin(a), 0, cos(a))
@@ -187,8 +187,8 @@ func _build_city() -> void:
         _mat(Color(0.11, 0.15, 0.2), 0.4, 0.35),
         _mat(Color(0.32, 0.3, 0.28), 0.12, 0.72)
     ]
-    for i in range(54):
-        var a := TAU * float(i) / 54.0 + rng.randf_range(-0.035, 0.035)
+    for i in range(38):
+        var a := TAU * float(i) / 38.0 + rng.randf_range(-0.035, 0.035)
         var radius := rng.randf_range(158, 310)
         var h := rng.randf_range(18, 78)
         var w := rng.randf_range(12, 25)
@@ -196,19 +196,19 @@ func _build_city() -> void:
         var p := Vector3(cos(a) * radius, h * 0.5 - 0.4, sin(a) * radius)
         var b := _mesh_box(self, Vector3(w, h, d), p, building_mats[rng.randi_range(0, building_mats.size() - 1)], "City tower")
         b.rotation.y = -a
-        for floor_i in range(1, int(h / 5.0)):
-            var window_band := _mesh_box(self, Vector3(w * 0.82, 0.22, d * 0.82), p + Vector3(0, -h * 0.5 + floor_i * 5.0, 0), window_mat)
+        for floor_i in range(1, int(h / 10.0)):
+            var window_band := _mesh_box(self, Vector3(w * 0.82, 0.22, d * 0.82), p + Vector3(0, -h * 0.5 + floor_i * 10.0, 0), window_mat)
             window_band.rotation.y = -a
     var lamp_mat := _mat(Color(0.7, 0.82, 1.0), 0, 0.25, Color(0.35, 0.52, 1.0))
-    for i in range(64):
-        var a := TAU * float(i) / 64.0
+    for i in range(40):
+        var a := TAU * float(i) / 40.0
         var p := Vector3(cos(a) * (TRACK_RADIUS + TRACK_WIDTH * 0.5 + 5), 0, sin(a) * (TRACK_RADIUS + TRACK_WIDTH * 0.5 + 5))
         _mesh_cylinder(self, 0.16, 9.0, p + Vector3(0, 4.5, 0), barrier_material)
         var lamp_head := _mesh_box(self, Vector3(2.2, 0.18, 0.3), p + Vector3(0, 9, 0), lamp_mat)
         lamp_head.rotation.y = -a
     var tree_mat := _mat(Color(0.055, 0.19, 0.12), 0, 0.9)
     var trunk_mat := _mat(Color(0.2, 0.13, 0.08), 0, 0.9)
-    for i in range(90):
+    for i in range(55):
         var a := rng.randf_range(0, TAU)
         var r := rng.randf_range(145, 370)
         var p := Vector3(cos(a) * r, 0, sin(a) * r)
@@ -433,7 +433,7 @@ func _update_race_progress() -> void:
     var a := fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
     if last_angle > 5.5 and a < 0.5 and speed > 8.0 and absf(car.position.length() - TRACK_RADIUS) < 28.0:
         lap += 1
-        if lap_started > 0:
+        if lap_started >= 0:
             var current_lap := race_time - lap_started
             if best_lap == 0 or current_lap < best_lap:
                 best_lap = current_lap
@@ -468,7 +468,15 @@ func _reset_car() -> void:
     last_angle = fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
     speed = 0
     steer = 0
-    _show_message("CAR RESET")
+    nitro = 100.0
+    lap = 1
+    race_time = 0.0
+    lap_started = 0.0
+    best_lap = 0.0
+    race_finished = false
+    for i in range(opponents.size()):
+        opponents[i].angle = -PI * 0.5 - 0.18 - i * 0.12
+    _show_message("RACE RESET")
 
 func _unhandled_key_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and event.keycode == KEY_R:
