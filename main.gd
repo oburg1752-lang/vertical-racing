@@ -156,7 +156,7 @@ func _create_player() -> void:
 	if bmw_scene:
 		var bmw_model := bmw_scene.instantiate() as Node3D
 		if bmw_model:
-			bmw_model.scale = Vector3.ONE * 0.42 # Уменьшаем BMW, чтобы она целиком помещалась в кадр.
+			bmw_model.scale = Vector3.ONE * 0.55 # Оставляем BMW крупной, уменьшаем совсем немного относительно прежнего размера.
 			bmw_model.rotation_degrees.y = 180.0 # Разворачиваем BMW задней частью к камере.
 			# Дополнительные яркие задние фонари со стороны камеры.
 			for x in [-1.12, 1.12]:
@@ -242,7 +242,7 @@ func _spawn_obstacle() -> void:
 		Color(0.10, 0.12, 0.16), Color(0.12, 0.62, 0.34)
 	]
 	_build_car(obstacle, traffic_colors[randi_range(0, traffic_colors.size() - 1)], false)
-	obstacle.scale = Vector3.ONE * 1.15 # Встречные машины немного крупнее, чтобы были видны детали.
+	obstacle.scale = Vector3.ONE * 1.45 # Встречные машины крупнее, чтобы их детали были хорошо видны.
 	obstacles.append(obstacle)
 
 func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
