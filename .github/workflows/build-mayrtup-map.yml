@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "tools/download_mayrtup_detailed.py"
+      - "tools/download_overture_buildings.py"
       - ".github/workflows/build-mayrtup-map.yml"
 
 permissions:
@@ -16,8 +17,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Install Overture data query dependency
+        run: python -m pip install --upgrade duckdb
       - name: Download OpenStreetMap data
         run: python tools/download_mayrtup_detailed.py
+      - name: Add satellite-derived building footprints
+        run: python tools/download_overture_buildings.py
       - name: Commit generated map
         run: |
           if [ -f assets/maps/mayrtup.geojson ]; then
