@@ -18,6 +18,7 @@ var speed_label: Label
 var gear_label: Label
 var heading_label: Label
 var touch_buttons: Array[Button] = []
+var building_footprints: Array[Rect2] = []
 
 func _ready() -> void:
 	randomize()
@@ -79,6 +80,9 @@ func _physics_process(delta: float) -> void:
 
 	var next_position := car.global_position + velocity * delta
 	next_position.y = 0.0
+	if _is_blocked(next_position):
+		velocity = Vector3.ZERO
+		next_position = car.global_position
 	if absf(next_position.x) > CITY_LIMIT or absf(next_position.z) > CITY_LIMIT:
 		velocity *= 0.35
 		next_position.x = clampf(next_position.x, -CITY_LIMIT, CITY_LIMIT)
@@ -169,6 +173,7 @@ func _create_city() -> void:
 			_create_street_light(Vector3(cx - 4.0, 0, cz - 24.0))
 
 func _create_building(pos: Vector3, height: float, width: float, depth: float, style: int) -> void:
+	building_footprints.append(Rect2(Vector2(pos.x - width * 0.5 - 2.0, pos.z - depth * 0.5 - 2.0), Vector2(width + 4.0, depth + 4.0)))
 	var root := Node3D.new()
 	root.position = pos
 	add_child(root)
@@ -385,3 +390,10 @@ func _add_sphere(parent: Node3D, pos: Vector3, scale_value: Vector3, color: Colo
 	item.material_override = _material(color, roughness)
 	parent.add_child(item)
 	return item
+
+func _is_blocked(position: Vector3) -> bool:
+	var point := Vector2(position.x, position.z)
+	for footprint in building_footprints:
+		if footprint.has_point(point):
+			return true
+	return false
