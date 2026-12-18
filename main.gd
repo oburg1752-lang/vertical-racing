@@ -241,7 +241,8 @@ func _create_player() -> void:
 		_add_box(car_visual, Vector3(1.4, 0.65, 1.8), Vector3(0, 1.2, -0.25), Color(0.025, 0.07, 0.11), 0.15)
 		for x in [-1.0, 1.0]:
 			for z in [-1.35, 1.35]:
-				_add_cylinder(car_visual, 0.42, 0.42, 0.25, Vector3(x, 0.4, z), Color(0.015, 0.015, 0.018), 0.85, Vector3(0, 0, 90))
+				var wheel := _add_cylinder(car_visual, 0.42, 0.42, 0.25, Vector3(x, 0.4, z), Color(0.015, 0.015, 0.018), 0.85)
+				wheel.rotation_degrees = Vector3(0, 0, 90)
 
 func _get_visual_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
