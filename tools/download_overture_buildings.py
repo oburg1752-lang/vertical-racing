@@ -31,6 +31,7 @@ def main():
     con.execute("INSTALL httpfs; LOAD httpfs;")
     con.execute("SET s3_region='us-west-2';")
     con.execute("SET s3_url_style='path';")
+    con.execute("SET geometry_always_xy=true;")
 
     sql = f"""
         COPY (
