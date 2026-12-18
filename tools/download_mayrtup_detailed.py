@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Detailed OpenStreetMap extract around A.A. Davletmurzaeva Street, Mayrtup."""
+"""Detailed OpenStreetMap extract around A.A. Davletmurzaeva Street, Mayrtup.\n\nOSM roads/land data is supplemented by Overture building footprints in the workflow.\n"""
 # Includes building ways, addressable features, and outer footprints of mapped relations.
 import json, sys, time, urllib.parse, urllib.request
 from pathlib import Path
