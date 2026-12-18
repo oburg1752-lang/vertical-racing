@@ -197,7 +197,8 @@ func _build_city() -> void:
         var b := _mesh_box(self, Vector3(w, h, d), p, building_mats[rng.randi_range(0, building_mats.size() - 1)], "City tower")
         b.rotation.y = -a
         for floor_i in range(1, int(h / 5.0)):
-            _mesh_box(self, Vector3(w * 0.82, 0.22, d * 0.82), p + Vector3(0, -h * 0.5 + floor_i * 5.0, 0), window_mat).rotation.y = -a
+            var window_band := _mesh_box(self, Vector3(w * 0.82, 0.22, d * 0.82), p + Vector3(0, -h * 0.5 + floor_i * 5.0, 0), window_mat)
+            window_band.rotation.y = -a
     var lamp_mat := _mat(Color(0.7, 0.82, 1.0), 0, 0.25, Color(0.35, 0.52, 1.0))
     for i in range(64):
         var a := TAU * float(i) / 64.0
@@ -249,9 +250,9 @@ func _make_car(color: Color, player := false) -> Node3D:
 func _build_player() -> void:
     car = Node3D.new()
     car.name = "Player car"
-    car.position = Vector3(-4.2, 0, -TRACK_RADIUS + 14)
+    car.position = Vector3(-14.0, 0, -TRACK_RADIUS + 1.0)
     car.rotation.y = -PI * 0.5
-    last_angle = 0.0
+    last_angle = fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
     car_body = _make_car(Color(0.035, 0.28, 0.95), true)
     car.add_child(car_body)
     add_child(car)
@@ -426,7 +427,7 @@ func _update_opponents(delta: float) -> void:
         var a := float(rival.angle)
         var radial := TRACK_RADIUS + float(rival.lane)
         node.position = Vector3(cos(a) * radial, 0, sin(a) * radial)
-        node.rotation.y = -a + PI * 0.5
+        node.rotation.y = -a + PI
 
 func _update_race_progress() -> void:
     var a := fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
@@ -462,9 +463,9 @@ func _update_hud() -> void:
     hud_nitro.value = nitro
 
 func _reset_car() -> void:
-    car.position = Vector3(-4.2, 0, -TRACK_RADIUS + 14)
+    car.position = Vector3(-14.0, 0, -TRACK_RADIUS + 1.0)
     car.rotation.y = -PI * 0.5
-    last_angle = 0.0
+    last_angle = fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
     speed = 0
     steer = 0
     _show_message("CAR RESET")
