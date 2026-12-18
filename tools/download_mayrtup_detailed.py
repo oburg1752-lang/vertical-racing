@@ -17,10 +17,23 @@ SERVERS = [
 def get_data(server, query):
     body = urllib.parse.urlencode({"data": query}).encode()
     req = urllib.request.Request(server, data=body, method="POST", headers={
-        "User-Agent": "OBURG1752-Mayrtup-MapBuilder/1.2",
-        "Content-Type": "application/x-www-form-urlencoded"})
+        "User-Agent": "OBURG1752-Mayrtup-MapBuilder/1.3 (OpenStreetMap data download)",
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=240) as r:
-        return r.read()
+        raw = r.read()
+        content_type = r.headers.get("Content-Type", "")
+    if not raw.strip():
+        raise ValueError("Overpass вернул пустой ответ")
+    if "json" not in content_type.lower() and not raw.lstrip().startswith(b"{"):
+        preview = raw[:160].decode("utf-8", errors="replace")
+        raise ValueError(f"Overpass вернул не JSON ({content_type}): {preview}")
+    data = json.loads(raw.decode("utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("elements"), list):
+        raise ValueError("Ответ Overpass не содержит список элементов карты")
+    if not data["elements"]:
+        raise ValueError("Overpass вернул пустой список объектов карты")
+    return raw, data
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
@@ -47,20 +60,26 @@ def main():
  node["place"]({box});
 );
 out body geom;"""
-    errors, raw = [], None
+    errors, osm = [], None
+    # Each public Overpass mirror is tried more than once. A proxy/error HTML
+    # page must never be mistaken for a successful JSON download.
     for server in SERVERS:
-        try:
-            print("Downloading:", server)
-            raw = get_data(server, query)
+        for attempt in range(1, 4):
+            try:
+                print(f"Downloading from {server} (attempt {attempt}/3)", flush=True)
+                raw, osm = get_data(server, query)
+                break
+            except Exception as exc:
+                message = f"{server} attempt {attempt}: {type(exc).__name__}: {exc}"
+                errors.append(message)
+                print(message, file=sys.stderr, flush=True)
+                if attempt < 3:
+                    time.sleep(5 * attempt)
+        if osm is not None:
             break
-        except Exception as exc:
-            errors.append(f"{server}: {exc}")
-            print(exc, file=sys.stderr)
-            time.sleep(2)
-    if raw is None:
+    if osm is None:
         print("All Overpass servers failed:\n" + "\n".join(errors), file=sys.stderr)
         return 1
-    osm = json.loads(raw.decode("utf-8"))
     (OUT / "mayrtup.osm.json").write_text(json.dumps(osm, ensure_ascii=False), encoding="utf-8")
     features, seen, counts = [], set(), {}
     area_tags = ("building", "landuse", "natural", "leisure", "amenity", "shop", "tourism", "man_made")
