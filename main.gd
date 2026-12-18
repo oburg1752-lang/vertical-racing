@@ -156,8 +156,15 @@ func _create_player() -> void:
 	if bmw_scene:
 		var bmw_model := bmw_scene.instantiate() as Node3D
 		if bmw_model:
-			bmw_model.scale = Vector3.ONE * 0.2
+			bmw_model.scale = Vector3.ONE * 0.6 # Увеличиваем BMW ещё в 3 раза.
 			bmw_model.rotation_degrees.y = 180.0 # Разворачиваем BMW задней частью к камере.
+			# Дополнительные яркие задние фонари со стороны камеры.
+			for x in [-1.12, 1.12]:
+				var tail_light := _add_box(player, Vector3(0.82, 0.20, 0.10), Vector3(x, 1.12, 2.02), Color(1.0, 0.015, 0.01), 0.22)
+				var light_material := tail_light.material_override as StandardMaterial3D
+				light_material.emission_enabled = true
+				light_material.emission = Color(1.0, 0.0, 0.0)
+				light_material.emission_energy_multiplier = 2.2
 			player.add_child(bmw_model)
 		else:
 			_build_car(player, Color(0.02, 0.34, 1.0), true)
