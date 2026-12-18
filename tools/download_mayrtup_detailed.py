@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Detailed OpenStreetMap extract for the full Mayrtup village."""
+import json, sys, time, urllib.parse, urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "assets" / "maps"
+# Village footprint (~3.55 x 3.40 km) with a small approach-road margin.
+BBOX = (43.1845, 46.1070, 43.2230, 46.1570)  # south, west, north, east
+VILLAGE_WAY = 198585178
+SERVERS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+]
+
+def get_data(server, query):
+    body = urllib.parse.urlencode({"data": query}).encode()
+    req = urllib.request.Request(server, data=body, method="POST", headers={
+        "User-Agent": "OBURG1752-Mayrtup-MapBuilder/1.2",
+        "Content-Type": "application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(req, timeout=240) as r:
+        return r.read()
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    s, w, n, e = BBOX
+    box = f"{s},{w},{n},{e}"
+    query = f"""[out:json][timeout:200];
+(
+ way({VILLAGE_WAY});
+ way["highway"]({box});
+ way["building"]({box});
+ way["landuse"]({box});
+ way["natural"]({box});
+ way["waterway"]({box});
+ way["leisure"]({box});
+ way["amenity"]({box});
+ way["shop"]({box});
+ way["tourism"]({box});
+ way["barrier"]({box});
+ way["man_made"]({box});
+ node["natural"="tree"]({box});
+ node["amenity"]({box});
+ node["shop"]({box});
+ node["tourism"]({box});
+ node["place"]({box});
+);
+out body geom;"""
+    errors, raw = [], None
+    for server in SERVERS:
+        try:
+            print("Downloading:", server)
+            raw = get_data(server, query)
+            break
+        except Exception as exc:
+            errors.append(f"{server}: {exc}")
+            print(exc, file=sys.stderr)
+            time.sleep(2)
+    if raw is None:
+        print("All Overpass servers failed:\n" + "\n".join(errors), file=sys.stderr)
+        return 1
+    osm = json.loads(raw.decode("utf-8"))
+    (OUT / "mayrtup.osm.json").write_text(json.dumps(osm, ensure_ascii=False), encoding="utf-8")
+    features, seen, counts = [], set(), {}
+    area_tags = ("building", "landuse", "natural", "leisure", "amenity", "shop", "tourism", "man_made")
+    for el in osm.get("elements", []):
+        typ, ident, tags = el.get("type"), el.get("id"), el.get("tags", {})
+        if typ not in ("way", "node") or (typ, ident) in seen:
+            continue
+        seen.add((typ, ident))
+        if typ == "node":
+            if "lat" not in el or "lon" not in el: continue
+            geom = {"type": "Point", "coordinates": [el["lon"], el["lat"]]}
+        else:
+            pts = el.get("geometry", [])
+            xy = [[p["lon"], p["lat"]] for p in pts if "lon" in p and "lat" in p]
+            if len(xy) < 2: continue
+            closed = len(xy) >= 4 and xy[0] == xy[-1]
+            is_area = closed and any(k in tags for k in area_tags)
+            geom = {"type": "Polygon", "coordinates": [xy]} if is_area else {"type": "LineString", "coordinates": xy}
+        features.append({"type": "Feature", "id": f"osm-{typ}-{ident}",
+                         "properties": {"osm_type": typ, "osm_id": ident, **tags},
+                         "geometry": geom})
+        cat = next((k for k in ("highway","building","landuse","natural","waterway","leisure","amenity","shop","tourism","barrier","man_made","place") if k in tags), "other")
+        counts[cat] = counts.get(cat, 0) + 1
+    geo = {"type":"FeatureCollection","name":"OBURG1752 — Майртуп",
+           "bbox":[w,s,e,n],"features":features,
+           "metadata":{"source":"© OpenStreetMap contributors","license":"ODbL",
+                       "center":[46.13238,43.20411],"village_osm_way_id":VILLAGE_WAY,
+                       "bbox_south_west_north_east":list(BBOX),"feature_counts":counts}}
+    (OUT / "mayrtup.geojson").write_text(json.dumps(geo, ensure_ascii=False), encoding="utf-8")
+    print(f"Saved {len(features)} map features. Counts: {json.dumps(counts, ensure_ascii=False)}")
+    print("Output:", OUT / "mayrtup.geojson")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
