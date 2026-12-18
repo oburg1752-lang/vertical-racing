@@ -103,7 +103,8 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if camera and car:
 		if camera_mode == 1:
-			camera.global_transform = car.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.52, -0.55))
+			# Driver eye position: behind the dashboard, looking through the windshield.
+			camera.global_transform = car.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.48, 0.28))
 			camera.look_at(camera.global_position - car.global_transform.basis.z * 12.0 + Vector3.UP * 0.05, Vector3.UP)
 		elif camera_mode == 2:
 			var close_pos := car.global_position + car.global_transform.basis.z * 5.0 + Vector3.UP * 2.4
