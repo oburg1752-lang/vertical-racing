@@ -72,9 +72,43 @@ func _make_fallback_city() -> void:
         Vector3(30, 6, 30), Vector3(68, 5, -18), Vector3(68, 8, 30),
         Vector3(-18, 6, 68), Vector3(30, 5, 68), Vector3(68, 4, 68)
     ]
+    # Sidewalks and lane markings give the test district a readable street layout.
+    _add_fallback_box("Sidewalk_North", Vector3(700.0, 0.16, 3.0), Vector3(0.0, 0.12, 16.0), Color(0.48, 0.48, 0.45))
+    _add_fallback_box("Sidewalk_South", Vector3(700.0, 0.16, 3.0), Vector3(0.0, 0.12, 0.0), Color(0.48, 0.48, 0.45))
+    for mark in range(-16, 17):
+        _add_fallback_box("Lane_Dash_%d" % mark, Vector3(0.22, 0.035, 4.0), Vector3(8.0, 0.065, float(mark) * 12.0), Color(0.88, 0.82, 0.58))
+
     for i in range(building_positions.size()):
-        var size := Vector3(17.0 + float(i % 3) * 3.0, building_positions[i].y * 2.0, 15.0 + float(i % 2) * 4.0)
-        _add_fallback_box("Fallback_Building_%d" % i, size, building_positions[i], Color(0.62, 0.59, 0.52))
+        var center := building_positions[i]
+        var size := Vector3(17.0 + float(i % 3) * 3.0, center.y * 2.0, 15.0 + float(i % 2) * 4.0)
+        var facade := [Color(0.70, 0.62, 0.49), Color(0.60, 0.65, 0.66), Color(0.76, 0.72, 0.62)][i % 3]
+        _add_fallback_box("Fallback_Building_%d" % i, size, center, facade)
+        _add_fallback_box("Building_Roof_%d" % i, Vector3(size.x + 0.5, 0.35, size.z + 0.5), center + Vector3(0, size.y * 0.5 + 0.18, 0), Color(0.32, 0.34, 0.35))
+        # Repeated dark window strips and light floor bands make facades less toy-like.
+        var floors := int(center.y * 2.0 / 3.0)
+        for floor_index in range(floors):
+            var y := center.y - size.y * 0.5 + 1.6 + float(floor_index) * 3.0
+            for side in [-1.0, 1.0]:
+                _add_fallback_box("Window_%d_%d_%d" % [i, floor_index, int(side)], Vector3(size.x * 0.28, 1.15, 0.10), center + Vector3(side * size.x * 0.28, y, -size.z * 0.5 - 0.06), Color(0.10, 0.20, 0.27))
+                _add_fallback_box("WindowSide_%d_%d_%d" % [i, floor_index, int(side)], Vector3(0.10, 1.15, size.z * 0.25), center + Vector3(-size.x * 0.5 - 0.06, y, side * size.z * 0.25), Color(0.10, 0.20, 0.27))
+            _add_fallback_box("Floor_Band_%d_%d" % [i, floor_index], Vector3(size.x + 0.12, 0.13, size.z + 0.12), center + Vector3(0, y - 1.0, 0), Color(0.82, 0.78, 0.68))
+
+    # Simple stylized trees and streetlights along the blocks.
+    for i in range(8):
+        var x := -34.0 + float(i) * 17.0
+        _add_fallback_box("Tree_Trunk_%d" % i, Vector3(0.55, 3.0, 0.55), Vector3(x, 1.5, 20.0), Color(0.28, 0.18, 0.10))
+        var crown := MeshInstance3D.new()
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 2.1
+        crown_mesh.height = 4.2
+        crown.mesh = crown_mesh
+        crown.position = Vector3(x, 4.2, 20.0)
+        var crown_mat := StandardMaterial3D.new()
+        crown_mat.albedo_color = Color(0.13, 0.34, 0.18)
+        crown.material_override = crown_mat
+        map_root.add_child(crown)
+        _add_fallback_box("Lamp_Post_%d" % i, Vector3(0.16, 5.2, 0.16), Vector3(x + 5.0, 2.6, 14.0), Color(0.16, 0.17, 0.18))
+        _add_fallback_box("Lamp_Head_%d" % i, Vector3(0.8, 0.18, 0.35), Vector3(x + 5.0, 5.25, 14.0), Color(0.92, 0.82, 0.56))
 
     # A collision shape prevents the vehicle from falling through the scene.
     var chassis_shape := CollisionShape3D.new()
@@ -275,8 +309,10 @@ func _polygon_area(poly: PackedVector2Array) -> float:
 func _setup_vehicle() -> void:
     player_car = VehicleBody3D.new()
     player_car.name = "VAZ_2107_Player"
-    player_car.mass = 1080.0
-    player_car.position = Vector3(8.0, 1.2, 8.0)
+    player_car.mass = 1350.0
+    player_car.position = Vector3(8.0, 0.55, 8.0)
+    player_car.angular_damp = 2.8
+    player_car.linear_damp = 0.12
     add_child(player_car)
 
     # Procedural sedan blockout with separate hood, cabin, glass, bumpers and lights.
@@ -299,9 +335,12 @@ func _setup_vehicle() -> void:
             wheel.position = Vector3(x, -0.12, z)
             wheel.wheel_radius = 0.34
             wheel.wheel_rest_length = 0.18
-            wheel.suspension_stiffness = 28.0
-            wheel.damping_compression = 0.35
-            wheel.damping_relaxation = 0.45
+            wheel.suspension_stiffness = 42.0
+            wheel.suspension_max_force = 14000.0
+            wheel.damping_compression = 0.55
+            wheel.damping_relaxation = 0.72
+            wheel.wheel_roll_influence = 0.025
+            wheel.wheel_friction_slip = 1.6
             wheel.use_as_traction = z > 0.0
             wheel.use_as_steering = z < 0.0
             player_car.add_child(wheel)
@@ -332,7 +371,7 @@ func _add_car_box(parent: Node3D, part_name: String, dimensions: Vector3, at: Ve
     var mesh := BoxMesh.new()
     mesh.size = dimensions
     part.mesh = mesh
-    part.position = at
+    part.position = at + Vector3(0.0, 0.65, 0.0)
     var mat := StandardMaterial3D.new()
     mat.albedo_color = color
     mat.metallic = metal
@@ -344,9 +383,12 @@ func _process(_delta: float) -> void:
     if player_car == null:
         return
     var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
-    player_car.steering = steer * 0.42
-    player_car.engine_force = Input.get_action_strength("accelerate") * 1900.0
-    player_car.brake = Input.get_action_strength("brake") * 38.0
+    var speed := player_car.linear_velocity.length()
+    var steering_limit := lerpf(0.30, 0.11, clampf(speed / 24.0, 0.0, 1.0))
+    player_car.steering = move_toward(player_car.steering, steer * steering_limit, _delta * 1.8)
+    # VehicleBody3D's physics forward is +Z; this car model faces -Z.
+    player_car.engine_force = -Input.get_action_strength("accelerate") * 42.0
+    player_car.brake = Input.get_action_strength("brake") * 34.0
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
