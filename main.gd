@@ -89,9 +89,9 @@ func _mat(color: Color, metallic := 0.0, roughness := 0.65, emission := Color.BL
         m.emission_energy_multiplier = 1.5
     return m
 
-func _mesh_box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, name := "Box") -> MeshInstance3D:
+func _mesh_box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, node_name := "Box") -> MeshInstance3D:
     var node := MeshInstance3D.new()
-    node.name = name
+    node.name = node_name
     var mesh := BoxMesh.new()
     mesh.size = size
     node.mesh = mesh
@@ -163,8 +163,8 @@ func _build_track() -> void:
         var mid := Vector3(cos(a) * TRACK_RADIUS, 0.015, sin(a) * TRACK_RADIUS)
         var tangent := Vector3(-sin(a), 0, cos(a))
         var side := Vector3(-tangent.z, 0, tangent.x)
-        for sign in [-1.0, 1.0]:
-            var edge_line := _mesh_box(self, Vector3(2.2, 0.035, 0.24), mid + side * sign * (TRACK_WIDTH * 0.5 - 0.7), edge_mat)
+        for side_sign in [-1.0, 1.0]:
+            var edge_line := _mesh_box(self, Vector3(2.2, 0.035, 0.24), mid + side * side_sign * (TRACK_WIDTH * 0.5 - 0.7), edge_mat)
             edge_line.rotation.y = -a
         if i % 8 == 0:
             var center_line := _mesh_box(self, Vector3(1.8, 0.025, 0.16), mid, line_mat)
@@ -180,7 +180,7 @@ func _build_barriers() -> void:
         var tangent := Vector3(-sin(a), 0, cos(a))
         var side := Vector3(-tangent.z, 0, tangent.x)
         for sign in [-1.0, 1.0]:
-            var barrier := _mesh_box(self, Vector3(4.5, 1.8, 0.75), center + side * sign * (TRACK_WIDTH * 0.5 + 1.8), red if i % 4 == 0 else white)
+            var barrier := _mesh_box(self, Vector3(4.5, 1.8, 0.75), center + side * side_sign * (TRACK_WIDTH * 0.5 + 1.8), red if i % 4 == 0 else white)
             barrier.rotation.y = -a
 
 func _build_city() -> void:
