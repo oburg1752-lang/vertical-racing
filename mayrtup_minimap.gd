@@ -39,7 +39,9 @@ func _load_features() -> void:
     var data = JSON.parse_string(file.get_as_text())
     if not data is Dictionary:
         return
+    var feature_index := 0
     for feature in data.get("features", []):
+        feature_index += 1
         if not feature is Dictionary:
             continue
         var geometry: Dictionary = feature.get("geometry", {})
@@ -63,6 +65,8 @@ func _load_features() -> void:
                 points_of_interest.append({"point": center, "kind": _poi_kind(props), "name": str(props.get("name", ""))})
         elif kind == "Point" and _is_poi(props):
             points_of_interest.append({"point": coords, "kind": _poi_kind(props), "name": str(props.get("name", ""))})
+        if feature_index % 250 == 0:
+            await get_tree().process_frame
 
 func _is_poi(props: Dictionary) -> bool:
     for key in ["amenity", "shop", "tourism", "public_transport", "historic", "healthcare", "emergency", "office", "craft", "sport"]:
