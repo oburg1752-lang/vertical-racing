@@ -25,6 +25,8 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add assets/maps/mayrtup.geojson assets/maps/mayrtup.osm.json
             git diff --cached --quiet || git commit -m "Add detailed Mayrtup OpenStreetMap data"
+            # Other map/code updates may land while the extract is downloading.
+            git pull --rebase origin main
             git push
           else
             echo "Map export was not generated"
