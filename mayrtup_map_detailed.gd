@@ -88,7 +88,9 @@ func _load_map() -> void:
     var nb := 0
     var na := 0
     var nt := 0
+    var feature_index := 0
     for feature in data.get("features",[]):
+        feature_index += 1
         var geom: Dictionary = feature.get("geometry",{})
         var tags: Dictionary = feature.get("properties",{})
         var typ := str(geom.get("type",""))
@@ -107,6 +109,9 @@ func _load_map() -> void:
         elif typ == "Point" and show_mapped_trees and str(tags.get("natural","")) == "tree":
             _tree(coords)
             nt += 1
+        # Yield periodically so the game can render while the village is being built.
+        if feature_index % 150 == 0:
+            await get_tree().process_frame
     var rm := road_st.commit()
     if rm != null:
         var roads := MeshInstance3D.new()
