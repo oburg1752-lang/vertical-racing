@@ -152,7 +152,7 @@ func _build_track() -> void:
     add_child(road)
     var line_mat := _mat(Color(0.92, 0.93, 0.88), 0, 0.5)
     var edge_mat := _mat(Color(0.82, 0.12, 0.12), 0, 0.5)
-    for i in range(TRACK_SEGMENTS):
+    for i in range(0, TRACK_SEGMENTS, 2):
         var a := TAU * float(i) / TRACK_SEGMENTS
         var mid := Vector3(cos(a) * TRACK_RADIUS, 0.015, sin(a) * TRACK_RADIUS)
         var tangent := Vector3(-sin(a), 0, cos(a))
@@ -475,7 +475,7 @@ func _reset_car() -> void:
     best_lap = 0.0
     race_finished = false
     for i in range(opponents.size()):
-        opponents[i].angle = -PI * 0.5 - 0.18 - i * 0.12
+        opponents[i]["angle"] = -PI * 0.5 - 0.18 - i * 0.12
     _show_message("RACE RESET")
 
 func _unhandled_key_input(event: InputEvent) -> void:
