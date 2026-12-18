@@ -1,8 +1,8 @@
 extends Node3D
 ## Detailed village map builder. Attach to a Node3D in a Godot test scene.
 @export_file("*.geojson") var geojson_path := "res://assets/maps/mayrtup.geojson"
-@export var center_lat := 43.20411
-@export var center_lon := 46.13238
+@export var center_lat := 43.194565
+@export var center_lon := 46.139272
 @export var default_house_height := 5.2
 @export var show_street_names := true
 @export var show_mapped_trees := false
@@ -48,7 +48,7 @@ func _ground() -> void:
     var g := MeshInstance3D.new()
     g.name = "Mayrtup ground"
     var p := PlaneMesh.new()
-    p.size = Vector2(9000,9000)
+    p.size = Vector2(2600,2600)
     g.mesh = p
     g.position.y = -0.2
     g.material_override = ground_mat
