@@ -179,7 +179,7 @@ func _build_barriers() -> void:
         var center := Vector3(cos(a) * TRACK_RADIUS, 1.1, sin(a) * TRACK_RADIUS)
         var tangent := Vector3(-sin(a), 0, cos(a))
         var side := Vector3(-tangent.z, 0, tangent.x)
-        for sign in [-1.0, 1.0]:
+        for side_sign in [-1.0, 1.0]:
             var barrier := _mesh_box(self, Vector3(4.5, 1.8, 0.75), center + side * side_sign * (TRACK_WIDTH * 0.5 + 1.8), red if i % 4 == 0 else white)
             barrier.rotation.y = -a
 
