@@ -18,6 +18,7 @@ func _ready() -> void:
     add_child(map_root)
     _setup_vehicle()
     _setup_ui()
+    _make_fallback_city()
     _load_city_data()
 
 func _setup_environment() -> void:
@@ -37,6 +38,64 @@ func _setup_environment() -> void:
     sun.light_energy = 1.2
     sun.shadow_enabled = true
     add_child(sun)
+
+
+func _make_fallback_city() -> void:
+    # Visible offline test district: ground, intersecting roads and simple buildings.
+    var ground_body := StaticBody3D.new()
+    ground_body.name = "Fallback_Ground"
+    var ground_shape := CollisionShape3D.new()
+    var ground_box := BoxShape3D.new()
+    ground_box.size = Vector3(700.0, 0.5, 700.0)
+    ground_shape.shape = ground_box
+    ground_shape.position.y = -0.3
+    ground_body.add_child(ground_shape)
+    map_root.add_child(ground_body)
+
+    var ground := MeshInstance3D.new()
+    var ground_mesh := BoxMesh.new()
+    ground_mesh.size = Vector3(700.0, 0.5, 700.0)
+    ground.mesh = ground_mesh
+    ground.position.y = -0.3
+    var ground_mat := StandardMaterial3D.new()
+    ground_mat.albedo_color = Color(0.24, 0.32, 0.22)
+    ground.material_override = ground_mat
+    map_root.add_child(ground)
+
+    _add_fallback_box("Fallback_Road_NS", Vector3(13.0, 0.08, 700.0), Vector3(8.0, 0.0, 0.0), Color(0.10, 0.11, 0.12))
+    _add_fallback_box("Fallback_Road_EW", Vector3(700.0, 0.08, 13.0), Vector3(0.0, 0.01, 8.0), Color(0.10, 0.11, 0.12))
+    _add_fallback_box("Fallback_Road_Parallel", Vector3(10.0, 0.08, 700.0), Vector3(48.0, 0.01, 0.0), Color(0.10, 0.11, 0.12))
+    _add_fallback_box("Fallback_Road_Cross", Vector3(700.0, 0.08, 10.0), Vector3(0.0, 0.01, 48.0), Color(0.10, 0.11, 0.12))
+
+    var building_positions := [
+        Vector3(-18, 5, -18), Vector3(30, 7, -18), Vector3(-18, 4, 30),
+        Vector3(30, 6, 30), Vector3(68, 5, -18), Vector3(68, 8, 30),
+        Vector3(-18, 6, 68), Vector3(30, 5, 68), Vector3(68, 4, 68)
+    ]
+    for i in range(building_positions.size()):
+        var size := Vector3(17.0 + float(i % 3) * 3.0, building_positions[i].y * 2.0, 15.0 + float(i % 2) * 4.0)
+        _add_fallback_box("Fallback_Building_%d" % i, size, building_positions[i], Color(0.62, 0.59, 0.52))
+
+    # A collision shape prevents the vehicle from falling through the scene.
+    var chassis_shape := CollisionShape3D.new()
+    var chassis_box := BoxShape3D.new()
+    chassis_box.size = Vector3(1.7, 0.55, 3.9)
+    chassis_shape.shape = chassis_box
+    chassis_shape.position.y = 0.48
+    player_car.add_child(chassis_shape)
+
+func _add_fallback_box(object_name: String, dimensions: Vector3, at: Vector3, color: Color) -> void:
+    var mesh_instance := MeshInstance3D.new()
+    mesh_instance.name = object_name
+    var box := BoxMesh.new()
+    box.size = dimensions
+    mesh_instance.mesh = box
+    mesh_instance.position = at
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.92
+    mesh_instance.material_override = material
+    map_root.add_child(mesh_instance)
 
 func _load_city_data() -> void:
     status_label.text = "Загрузка дорог и контуров зданий…"
