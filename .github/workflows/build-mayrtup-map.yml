@@ -1,0 +1,32 @@
+name: Build Mayrtup map data
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/download_mayrtup_detailed.py"
+      - ".github/workflows/build-mayrtup-map.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  download-map:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download OpenStreetMap data
+        run: python tools/download_mayrtup_detailed.py
+      - name: Commit generated map
+        run: |
+          if [ -f assets/maps/mayrtup.geojson ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add assets/maps/mayrtup.geojson assets/maps/mayrtup.osm.json
+            git diff --cached --quiet || git commit -m "Add detailed Mayrtup OpenStreetMap data"
+            git push
+          else
+            echo "Map export was not generated"
+            exit 1
+          fi
