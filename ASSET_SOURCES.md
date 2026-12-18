@@ -13,14 +13,16 @@ This file tracks external assets selected for the project. Keep the original lic
 
 ### City buildings — City Kit Commercial (Kenney)
 - Official source: https://kenney.nl/assets/city-kit-commercial
-- GLB convenience pack: https://eclair-assets.itch.io/commercial-city-glb-pack-41-free-cc0-3d-models
+- Free ZIP alternative: https://getassetpack.com/asset/oga-city-kit-commercial
+- Optional GLB convenience pack: https://eclair-assets.itch.io/commercial-city-glb-pack-41-free-cc0-3d-models (choose “No thanks, just take me to the downloads” / $0 if prompted).
 - License: original Kenney assets are CC0 1.0.
-- Pack contents: 41 GLB buildings and street props; compact download reported by the pack page.
+- Pack contents: 50+ low-poly commercial buildings and details; use GLB/GLTF files where available.
 - Use: replace the current box-shaped skyline with actual building silhouettes and street props.
 
 ### Additional city environment — City Kit Suburban (Kenney)
 - Official source: https://kenney.nl/assets/city-kit-suburban
-- GLB pack: https://eclair-assets.itch.io/suburban-city-glb-pack-40-free-cc0-3d-models
+- Free GLB pack: https://eclair-assets.itch.io/suburban-city-glb-pack-40-free-cc0-3d-models (choose “No thanks, just take me to the downloads” / $0 if prompted).
+- Alternative free package: https://www.luxenovastudios.com/shop/p/kenney-city-kit-suburban-free
 - License: CC0 1.0.
 - Use: optional distant background variation, not the main downtown set.
 
@@ -31,7 +33,7 @@ This file tracks external assets selected for the project. Keep the original lic
 
 ## Installation notes
 - Download the 1K texture archive and extract its maps into `assets/materials/asphalt019/`.
-- Download the city GLB pack and extract its models into `assets/city/commercial/`.
+- Download the city GLB/GLTF pack and extract its models into `assets/city/commercial/`.
 - Keep the included license/source notes in the repository.
-- Import the GLB files in Godot 4, then instance only the required buildings; avoid placing all 41 models at once on mobile.
-- This manifest does not mean the binary assets have already been imported. The current GitHub file connector can write text files but does not provide a binary-archive upload operation, and the execution environment could not reach the asset download host. The assets therefore remain linked here until they can be downloaded and committed.
+- Import the GLB files in Godot 4, then instance only the required buildings; avoid placing all models at once on mobile.
+- This manifest does not mean the binary assets have already been imported. The binary assets remain linked here until they can be downloaded and committed.
