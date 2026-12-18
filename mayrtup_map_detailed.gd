@@ -121,8 +121,8 @@ func _road(coords: Array,tags: Dictionary) -> void:
     if coords.size()<2: return
     var half := _road_width(tags)*0.5
     for i in range(coords.size()-1):
-        var da: Dictionary = coords[i]
-        var db: Dictionary = coords[i+1]
+        var da = coords[i]
+        var db = coords[i+1]
         var a := _local(_coord_lon(da),_coord_lat(da))
         var b := _local(_coord_lon(db),_coord_lat(db))
         var d := Vector2(b.x-a.x,b.z-a.z)
@@ -175,7 +175,7 @@ func _building(ring: Array,tags: Dictionary) -> void:
     if ring.size()<4: return
     var poly := PackedVector2Array()
     for p in ring:
-        var v := _local(float(p.lon),float(p.lat))
+        var v := _local(_coord_lon(p),_coord_lat(p))
         poly.append(Vector2(v.x,v.z))
     if poly.size()>2 and poly[0].distance_to(poly[-1])<0.1: poly.remove_at(poly.size()-1)
     if poly.size()<3: return
@@ -227,8 +227,8 @@ func _tree(coords: Array) -> void:
 
 func _street_label(coords: Array,street: String) -> void:
     if coords.size()<2 or street.strip_edges().is_empty(): return
-    var p: Dictionary=coords[int(coords.size()/2)]
-    var pos:=_local(float(p.lon),float(p.lat))
+    var p = coords[floori(float(coords.size()) / 2.0)]
+    var pos:=_local(_coord_lon(p),_coord_lat(p))
     var label:=Label3D.new()
     label.text=street; label.font_size=28; label.pixel_size=0.012
     label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
