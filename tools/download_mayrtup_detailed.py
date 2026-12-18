@@ -5,8 +5,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "maps"
-# Village footprint (~3.55 x 3.40 km) with a small approach-road margin.
-BBOX = (43.1845, 46.1070, 43.2230, 46.1570)  # south, west, north, east
+# Expanded Mayrtup area (~6.7 x 6.7 km): village plus the surrounding road network.
+# Coordinates are WGS84; this is a download rectangle, not an administrative boundary.
+BBOX = (43.1740, 46.0910, 43.2340, 46.1740)  # south, west, north, east
 VILLAGE_WAY = 198585178
 SERVERS = [
     "https://overpass-api.de/api/interpreter",
