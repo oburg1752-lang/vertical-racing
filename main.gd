@@ -1,13 +1,17 @@
 extends Node3D
 
 # OBURG1752 RACING — free-drive city prototype
-const CITY_LIMIT := 175.0
+const CITY_LIMIT := 420.0
 const ROAD_SPACING := 70.0
 const ROAD_WIDTH := 20.0
 
 var car: Node3D
 var car_visual: Node3D
 var camera: Camera3D
+var camera_mode := 2
+var cockpit_root: Node3D
+var speed_bar: ProgressBar
+var camera_mode_button: Button
 var speed_kmh := 0.0
 var steering := 0.0
 var throttle_pressed := false
@@ -29,6 +33,7 @@ func _ready() -> void:
 	_create_player()
 	_create_camera()
 	_create_hud()
+	_create_cockpit()
 
 func _physics_process(delta: float) -> void:
 	if car == null:
@@ -42,8 +47,8 @@ func _physics_process(delta: float) -> void:
 	var forward := -car.global_transform.basis.z
 	var velocity: Vector3 = car.get_meta("velocity", Vector3.ZERO)
 	var forward_speed := velocity.dot(forward)
-	var acceleration := 15.0
-	var max_forward_speed := 52.0
+	var acceleration := 25.0
+	var max_forward_speed := 83.33
 	var max_reverse_speed := -11.0
 
 	if throttle:
@@ -97,10 +102,21 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if camera and car:
-		var behind := car.global_transform.basis.z * 10.8
-		var target := car.global_position + behind + Vector3.UP * 5.8
-		camera.global_position = camera.global_position.lerp(target, minf(delta * 4.0, 1.0))
-		camera.look_at(car.global_position + Vector3.UP * 1.2 - car.global_transform.basis.z * 5.0, Vector3.UP)
+		if camera_mode == 1:
+			camera.global_transform = car.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.52, -0.55))
+			camera.look_at(camera.global_position - car.global_transform.basis.z * 12.0 + Vector3.UP * 0.05, Vector3.UP)
+		elif camera_mode == 2:
+			var close_pos := car.global_position + car.global_transform.basis.z * 7.6 + Vector3.UP * 3.0
+			camera.global_position = camera.global_position.lerp(close_pos, minf(delta * 5.0, 1.0))
+			camera.look_at(car.global_position + Vector3.UP * 0.95, Vector3.UP)
+		else:
+			var far_pos := car.global_position + car.global_transform.basis.z * 10.8 + Vector3.UP * 5.8
+			camera.global_position = camera.global_position.lerp(far_pos, minf(delta * 4.0, 1.0))
+			camera.look_at(car.global_position + Vector3.UP * 1.2 - car.global_transform.basis.z * 5.0, Vector3.UP)
+		if cockpit_root:
+			cockpit_root.visible = camera_mode == 1
+		if camera_mode_button:
+			camera_mode_button.text = "КАМЕРА: %d/3  •  СМЕНИТЬ" % camera_mode
 
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -148,7 +164,7 @@ func _create_roads() -> void:
 		_add_box(self, Vector3(CITY_LIMIT * 2.0, 0.12, ROAD_WIDTH), Vector3(0, -0.12, p), road_mat)
 		# Dashed lane separators and continuous road-edge markings.
 		for lane_offset in [-5.0, 5.0]:
-			for dash in range(-17, 18):
+			for dash in range(-int(CITY_LIMIT / 10.0), int(CITY_LIMIT / 10.0) + 1):
 				_add_box(self, Vector3(0.12, 0.018, 4.0), Vector3(p + lane_offset, -0.045, float(dash) * 10.0), line_mat)
 				_add_box(self, Vector3(4.0, 0.018, 0.12), Vector3(float(dash) * 10.0, -0.045, p + lane_offset), line_mat)
 		for edge in [-9.1, 9.1]:
@@ -159,9 +175,9 @@ func _create_roads() -> void:
 			_add_box(self, Vector3(2.2, 0.22, CITY_LIMIT * 2.0), Vector3(p + side * 11.1, -0.03, 0), sidewalk_mat)
 			_add_box(self, Vector3(CITY_LIMIT * 2.0, 0.22, 2.2), Vector3(0, -0.03, p + side * 11.1), sidewalk_mat)
 		# Broken center markings, kept subtle like real city roads.
-		for z in range(-16, 17):
+		for z in range(-int(CITY_LIMIT / 10.0), int(CITY_LIMIT / 10.0) + 1):
 			_add_box(self, Vector3(0.13, 0.015, 3.2), Vector3(p, -0.045, float(z) * 10.0), line_mat)
-		for x in range(-16, 17):
+		for x in range(-int(CITY_LIMIT / 10.0), int(CITY_LIMIT / 10.0) + 1):
 			_add_box(self, Vector3(3.2, 0.015, 0.13), Vector3(float(x) * 10.0, -0.045, p), line_mat)
 
 	# Crosswalks at the central junction.
@@ -288,12 +304,46 @@ func _get_visual_bounds(root: Node3D) -> AABB:
 			combined = combined.merge(bounds)
 	return combined
 
+
+func _create_cockpit() -> void:
+	cockpit_root = Node3D.new()
+	camera.add_child(cockpit_root)
+	var dash_mat := _material(Color(0.025, 0.032, 0.04), 0.34, 0.18)
+	var trim_mat := _material(Color(0.12, 0.14, 0.16), 0.28, 0.62)
+	var screen_mat := _material(Color(0.015, 0.09, 0.12), 0.22, 0.25, Color(0.02, 0.25, 0.38))
+	_add_box(cockpit_root, Vector3(1.55, 0.22, 0.34), Vector3(0, -0.47, -0.88), dash_mat)
+	_add_box(cockpit_root, Vector3(0.62, 0.17, 0.035), Vector3(0, -0.345, -0.73), screen_mat)
+	var wheel := MeshInstance3D.new()
+	var wheel_mesh := TorusMesh.new()
+	wheel_mesh.inner_radius = 0.035
+	wheel_mesh.outer_radius = 0.31
+	wheel_mesh.rings = 32
+	wheel_mesh.ring_segments = 12
+	wheel.mesh = wheel_mesh
+	wheel.position = Vector3(0, -0.22, -0.93)
+	wheel.rotation_degrees.x = 90.0
+	wheel.material_override = trim_mat
+	cockpit_root.add_child(wheel)
+	_add_box(cockpit_root, Vector3(0.055, 0.34, 0.055), Vector3(0, -0.22, -0.94), trim_mat)
+	_add_box(cockpit_root, Vector3(0.34, 0.055, 0.055), Vector3(0, -0.22, -0.94), trim_mat)
+	_add_sphere(cockpit_root, Vector3(0, -0.22, -0.94), Vector3(0.13, 0.13, 0.08), Color(0.055, 0.07, 0.085), 0.3)
+	_add_box(cockpit_root, Vector3(0.28, 0.19, 0.025), Vector3(-0.25, 0.02, -0.78), screen_mat)
+	_add_box(cockpit_root, Vector3(0.28, 0.19, 0.025), Vector3(0.25, 0.02, -0.78), screen_mat)
+	cockpit_root.visible = false
+
+func _cycle_camera() -> void:
+	camera_mode += 1
+	if camera_mode > 3:
+		camera_mode = 1
+	if cockpit_root:
+		cockpit_root.visible = camera_mode == 1
+
 func _create_camera() -> void:
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 5.5, 10.0)
 	camera.fov = 72.0
 	camera.near = 0.1
-	camera.far = 260.0
+	camera.far = 900.0
 	add_child(camera)
 	camera.current = true
 	camera.look_at(Vector3(0, 1, -6), Vector3.UP)
@@ -313,6 +363,13 @@ func _create_hud() -> void:
 	speed_label.add_theme_font_size_override("font_size", 42)
 	speed_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
 	layer.add_child(speed_label)
+	speed_bar = ProgressBar.new()
+	speed_bar.position = Vector2(24, 106)
+	speed_bar.size = Vector2(220, 16)
+	speed_bar.min_value = 0
+	speed_bar.max_value = 300
+	speed_bar.show_percentage = false
+	layer.add_child(speed_bar)
 	gear_label = Label.new()
 	gear_label.position = Vector2(24, 101)
 	gear_label.add_theme_font_size_override("font_size", 17)
@@ -333,6 +390,14 @@ func _create_hud() -> void:
 	_make_touch_button(layer, "BRAKE", Vector2(-230, -112), Control.PRESET_BOTTOM_RIGHT, "brake")
 	_make_touch_button(layer, "GAS", Vector2(-112, -112), Control.PRESET_BOTTOM_RIGHT, "gas")
 	_update_hud()
+	camera_mode_button = Button.new()
+	camera_mode_button.text = "КАМЕРА: 2/3  •  СМЕНИТЬ"
+	camera_mode_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	camera_mode_button.position = Vector2(-220, 18)
+	camera_mode_button.size = Vector2(202, 54)
+	camera_mode_button.add_theme_font_size_override("font_size", 15)
+	camera_mode_button.pressed.connect(_cycle_camera)
+	layer.add_child(camera_mode_button)
 
 func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, anchor: int, action: String) -> void:
 	var button := Button.new()
@@ -366,7 +431,9 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, an
 
 func _update_hud() -> void:
 	if speed_label:
-		speed_label.text = "%03d" % int(speed_kmh)
+		speed_label.text = "%03d  /  300 KM/H" % mini(int(speed_kmh), 300)
+	if speed_bar:
+		speed_bar.value = clampf(speed_kmh, 0.0, 300.0)
 	if gear_label:
 		var velocity: Vector3 = car.get_meta("velocity", Vector3.ZERO) if car else Vector3.ZERO
 		var forward_speed := velocity.dot(-car.global_transform.basis.z) if car else 0.0
