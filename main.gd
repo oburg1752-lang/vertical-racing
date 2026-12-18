@@ -156,7 +156,7 @@ func _create_player() -> void:
 	if bmw_scene:
 		var bmw_model := bmw_scene.instantiate() as Node3D
 		if bmw_model:
-			bmw_model.scale = Vector3.ONE * 0.6 # Увеличиваем BMW ещё в 3 раза.
+			bmw_model.scale = Vector3.ONE * 0.42 # Уменьшаем BMW, чтобы она целиком помещалась в кадр.
 			bmw_model.rotation_degrees.y = 180.0 # Разворачиваем BMW задней частью к камере.
 			# Дополнительные яркие задние фонари со стороны камеры.
 			for x in [-1.12, 1.12]:
@@ -174,9 +174,9 @@ func _create_player() -> void:
 
 func _create_camera() -> void:
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 8.0, 18.0)
+	camera.position = Vector3(0, 9.0, 20.5)
 	camera.look_at(Vector3(0, 0.7, -2.5), Vector3.UP)
-	camera.fov = 76.0
+	camera.fov = 68.0
 	camera.far = 150.0
 	add_child(camera)
 	camera.current = true
@@ -212,7 +212,7 @@ func _create_ui() -> void:
 	hint.text = "TAP LEFT / RIGHT TO STEER"
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint.position = Vector2(0, -155)
-	hint.size = Vector2(480, 28)
+	hint.size = Vector2(0, 28)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", Color.WHITE)
@@ -234,7 +234,7 @@ func _change_lane(direction: int) -> void:
 
 func _spawn_obstacle() -> void:
 	var obstacle := Node3D.new()
-	obstacle.position = Vector3(LANES[randi_range(0, 2)], 0.0, -58.0)
+	obstacle.position = Vector3(LANES[randi_range(0, 2)], 0.0, -46.0)
 	add_child(obstacle)
 	var traffic_colors: Array[Color] = [
 		Color(0.92, 0.12, 0.08), Color(0.95, 0.68, 0.08),
@@ -242,6 +242,7 @@ func _spawn_obstacle() -> void:
 		Color(0.10, 0.12, 0.16), Color(0.12, 0.62, 0.34)
 	]
 	_build_car(obstacle, traffic_colors[randi_range(0, traffic_colors.size() - 1)], false)
+	obstacle.scale = Vector3.ONE * 1.15 # Встречные машины немного крупнее, чтобы были видны детали.
 	obstacles.append(obstacle)
 
 func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
