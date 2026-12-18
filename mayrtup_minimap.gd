@@ -12,6 +12,7 @@ var buildings: Array = []
 var parks: Array = []
 var water: Array = []
 var points_of_interest: Array = []
+var redraw_accumulator := 0.0
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_STOP
@@ -19,8 +20,13 @@ func _ready() -> void:
     _load_features()
     queue_redraw()
 
-func _process(_delta: float) -> void:
-    if is_instance_valid(car):
+func _process(delta: float) -> void:
+    if not is_instance_valid(car):
+        return
+    # Redraw navigation at 8 FPS instead of rebuilding every map polygon every frame.
+    redraw_accumulator += delta
+    if redraw_accumulator >= 0.12:
+        redraw_accumulator = 0.0
         queue_redraw()
 
 func _load_features() -> void:
