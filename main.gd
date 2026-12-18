@@ -322,8 +322,28 @@ func _build_hud() -> void:
     _add_control(layer, "BRAKE", Vector2(-210, -138), Vector2(88, 72), "brake")
     _add_control(layer, "GAS", Vector2(-112, -138), Vector2(88, 72), "gas")
     _add_control(layer, "N₂O", Vector2(-112, -224), Vector2(88, 62), "nitro")
-    _add_control(layer, "CAM", Vector2(-94, 24), Vector2(72, 48), "camera")
-    _add_control(layer, "RESET", Vector2(-180, 24), Vector2(76, 48), "reset")
+    _add_control(layer, "CAM", Vector2(18, 190), Vector2(72, 48), "camera")
+    _add_control(layer, "RESET", Vector2(100, 190), Vector2(76, 48), "reset")
+    _build_navigation_map(layer)
+
+
+func _build_navigation_map(layer: CanvasLayer) -> void:
+    var map_script = load("res://mayrtup_minimap.gd")
+    if map_script == null:
+        push_warning("Navigation map script could not be loaded")
+        return
+    var nav = map_script.new()
+    nav.name = "GTA style Mayrtup navigation"
+    nav.car = car
+    nav.anchor_left = 1.0
+    nav.anchor_top = 0.0
+    nav.anchor_right = 1.0
+    nav.anchor_bottom = 0.0
+    nav.offset_left = -226.0
+    nav.offset_top = 18.0
+    nav.offset_right = -18.0
+    nav.offset_bottom = 226.0
+    layer.add_child(nav)
 
 func _label(text_value: String, size: int, color: Color) -> Label:
     var l := Label.new()
@@ -376,6 +396,12 @@ func _add_control(layer: CanvasLayer, caption: String, offset: Vector2, dimensio
         b.anchor_right = 1
         b.anchor_top = 1
         b.anchor_bottom = 1
+        b.position = offset
+    elif action in ["camera", "reset"]:
+        b.anchor_left = 0
+        b.anchor_right = 0
+        b.anchor_top = 0
+        b.anchor_bottom = 0
         b.position = offset
     else:
         b.anchor_left = 1
