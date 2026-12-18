@@ -8,6 +8,8 @@ extends Node3D
 @export var show_mapped_trees := true
 
 var road_st: SurfaceTool
+var house_sts: Array[SurfaceTool] = []
+var roof_st: SurfaceTool
 var road_mat: StandardMaterial3D
 var ground_mat: StandardMaterial3D
 var house_mats: Array[StandardMaterial3D] = []
@@ -75,6 +77,13 @@ func _load_map() -> void:
         return
     road_st = SurfaceTool.new()
     road_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    house_sts.clear()
+    for _i in range(house_mats.size()):
+        var house_st := SurfaceTool.new()
+        house_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+        house_sts.append(house_st)
+    roof_st = SurfaceTool.new()
+    roof_st.begin(Mesh.PRIMITIVE_TRIANGLES)
     var nr := 0
     var nb := 0
     var na := 0
@@ -105,7 +114,22 @@ func _load_map() -> void:
         roads.mesh = rm
         roads.material_override = road_mat
         add_child(roads)
-    print("Mayrtup: ",nr," road ways, ",nb," building footprints, ",na," areas, ",nt," mapped trees")
+    for i in range(house_sts.size()):
+        var house_mesh := house_sts[i].commit()
+        if house_mesh != null:
+            var house_batch := MeshInstance3D.new()
+            house_batch.name = "Batched building walls %d" % i
+            house_batch.mesh = house_mesh
+            house_batch.material_override = house_mats[i]
+            add_child(house_batch)
+    var roof_mesh := roof_st.commit()
+    if roof_mesh != null:
+        var roof_batch := MeshInstance3D.new()
+        roof_batch.name = "Batched building roofs"
+        roof_batch.mesh = roof_mesh
+        roof_batch.material_override = roof_mat
+        add_child(roof_batch)
+    print("Mayrtup optimized: ",nr," road ways, ",nb," buildings, ",na," areas, ",nt," trees")
 
 func _road_width(tags: Dictionary) -> float:
     var w := str(tags.get("width","")).replace("m","").strip_edges()
@@ -174,57 +198,53 @@ func _area(rings: Array,tags: Dictionary) -> void:
     _polygon_mesh(rings[0],0.012,material,"OSM green/water area")
 
 func _building(ring: Array,tags: Dictionary) -> void:
-    if ring.size()<4: return
+    if ring.size()<4:
+        return
     var poly := PackedVector2Array()
     for p in ring:
         var v := _local(_coord_lon(p),_coord_lat(p))
         poly.append(Vector2(v.x,v.z))
-    if poly.size()>2 and poly[0].distance_to(poly[-1])<0.1: poly.remove_at(poly.size()-1)
-    if poly.size()<3: return
+    if poly.size()>2 and poly[0].distance_to(poly[-1])<0.1:
+        poly.remove_at(poly.size()-1)
+    if poly.size()<3:
+        return
+
     var h := _height(tags)
-    var verts := PackedVector3Array()
-    var norms := PackedVector3Array()
-    var inds := PackedInt32Array()
     var center := Vector2.ZERO
-    for p in poly: center += p
+    for p in poly:
+        center += p
     center /= float(poly.size())
+
+    # Batch all house walls by material instead of creating two scene nodes per house.
+    var material_index := int(tags.get("osm_id",0)) % house_sts.size()
+    var wall_st := house_sts[material_index]
     for i in range(poly.size()):
-        var a: Vector2=poly[i]
-        var b: Vector2=poly[(i+1)%poly.size()]
-        var base:=verts.size()
-        verts.append(Vector3(a.x,0,a.y)); verts.append(Vector3(b.x,0,b.y))
-        verts.append(Vector3(b.x,h,b.y)); verts.append(Vector3(a.x,h,a.y))
-        var n:=Vector2(b.y-a.y,a.x-b.x).normalized()
-        for j in range(4): norms.append(Vector3(n.x,0,n.y))
-        inds.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
-    var arr:=[]; arr.resize(Mesh.ARRAY_MAX)
-    arr[Mesh.ARRAY_VERTEX]=verts; arr[Mesh.ARRAY_NORMAL]=norms; arr[Mesh.ARRAY_INDEX]=inds
-    var mesh:=ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
-    var node:=MeshInstance3D.new()
-    node.name="OSM building "+str(tags.get("osm_id",""))
-    node.mesh=mesh
-    node.material_override=house_mats[int(tags.get("osm_id",0))%house_mats.size()]
-    add_child(node)
-    # Approximate pitched hip roof above the exact OSM building footprint.
-    var roof_st := SurfaceTool.new()
-    roof_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+        var a: Vector2 = poly[i]
+        var b: Vector2 = poly[(i+1)%poly.size()]
+        var n := Vector2(b.y-a.y,a.x-b.x).normalized()
+        var normal := Vector3(n.x,0,n.y)
+        var a0 := Vector3(a.x,0,a.y)
+        var b0 := Vector3(b.x,0,b.y)
+        var a1 := Vector3(a.x,h,a.y)
+        var b1 := Vector3(b.x,h,b.y)
+        wall_st.set_normal(normal); wall_st.add_vertex(a0)
+        wall_st.set_normal(normal); wall_st.add_vertex(b0)
+        wall_st.set_normal(normal); wall_st.add_vertex(b1)
+        wall_st.set_normal(normal); wall_st.add_vertex(a0)
+        wall_st.set_normal(normal); wall_st.add_vertex(b1)
+        wall_st.set_normal(normal); wall_st.add_vertex(a1)
+
+    # Batch approximate roofs into one mesh for the entire village.
     var roof_peak := Vector3(center.x,h+1.15,center.y)
     for i in range(poly.size()):
-        var a2: Vector2=poly[i]
-        var b2: Vector2=poly[(i+1)%poly.size()]
+        var a2: Vector2 = poly[i]
+        var b2: Vector2 = poly[(i+1)%poly.size()]
         var a3 := Vector3(a2.x,h,a2.y)
         var b3 := Vector3(b2.x,h,b2.y)
         var normal := (b3-a3).cross(roof_peak-a3).normalized()
         roof_st.set_normal(normal); roof_st.add_vertex(a3)
         roof_st.set_normal(normal); roof_st.add_vertex(b3)
         roof_st.set_normal(normal); roof_st.add_vertex(roof_peak)
-    var roof_mesh := roof_st.commit()
-    if roof_mesh != null:
-        var roof_node := MeshInstance3D.new()
-        roof_node.name = "Approximate pitched roof"
-        roof_node.mesh = roof_mesh
-        roof_node.material_override = roof_mat
-        add_child(roof_node)
 
 func _height(tags: Dictionary) -> float:
     var h:=str(tags.get("height","")).replace("m","").strip_edges()
