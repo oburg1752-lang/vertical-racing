@@ -5,9 +5,9 @@ const TRACK_RADIUS := 112.0
 const TRACK_WIDTH := 24.0
 const TRACK_SEGMENTS := 120
 const LAPS_TO_WIN := 3
-const MAX_SPEED := 72.0
-const ACCELERATION := 28.0
-const BRAKE_POWER := 44.0
+const MAX_SPEED := 33.3 # 120 km/h in real-world units
+const ACCELERATION := 8.5
+const BRAKE_POWER := 16.0
 
 var car: Node3D
 var car_body: Node3D
@@ -427,9 +427,9 @@ func _physics_process(delta: float) -> void:
     var brake_now := braking or key_brake
     var steer_input := float(steer_right or key_right) - float(steer_left or key_left)
     var boost := nitro_pressed and nitro > 0.0 and gas_now
-    var top_speed := MAX_SPEED + (22.0 if boost else 0.0)
+    var top_speed := MAX_SPEED + (8.3 if boost else 0.0)
     if gas_now:
-        speed = move_toward(speed, top_speed, ACCELERATION * (1.45 if boost else 1.0) * delta)
+        speed = move_toward(speed, top_speed, ACCELERATION * (1.2 if boost else 1.0) * delta)
     elif brake_now:
         speed = move_toward(speed, -12.0 if speed < 1.0 else 0.0, BRAKE_POWER * delta)
     else:
