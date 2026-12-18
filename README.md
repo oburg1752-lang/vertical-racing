@@ -1,29 +1,23 @@
-# OBURG1752 RACING
+# OBURG1752: CITY RUSH
 
-A 3D mobile racing game prototype for Android, built with Godot 4. The current visual direction is a neon night city with cyan and magenta lighting, glowing road markings, and a dark futuristic skyline.
+A new Godot 4 mobile-friendly 3D arcade racing game.
 
-## Current prototype
-- OBURG1752 RACING branding and neon night-city atmosphere
-- 3D road, player car, camera and lighting
-- Three lanes with touch buttons
-- Traffic obstacles, collision and score
-- Increasing game speed
-- Restart after a crash
-
-## Open the project
-1. Install Godot 4 (the Android editor can be used on a supported Android device).
-2. Download or clone this repository.
-3. Open the folder containing `project.godot`.
-4. Run `Main.tscn`.
+## Features
+- Procedurally generated night city and closed asphalt circuit
+- Player car with arcade acceleration, braking, steering and nitro
+- Three AI opponents
+- Three-lap race, speedometer, gear display and race timer
+- Touch controls for Android and keyboard controls for desktop
+- Chase camera with close/far toggle and car reset
 
 ## Controls
-- Tap ◀ to move one lane left.
-- Tap ▶ to move one lane right.
-- On desktop, use A / D or the arrow keys.
+- Android: on-screen left/right, GAS, BRAKE, N2O, CAM and RESET
+- Keyboard: W/Up accelerate, S/Down brake, A/Left and D/Right steer, C camera, R reset
 
-## Android export
-Use Godot's Android export setup to install the export templates and configure an Android export preset. The repository contains the game source; an APK has not been built yet.
+## Run
+Open this folder in Godot 4.3 or newer and run `Main.tscn`.
 
+The environment and vehicles are generated in GDScript; no paid asset packs or external downloads are required.
 
-## 3D model attribution
-The player BMW M4 model is “BMW M4 Competition M Package” by TheRealSRT, sourced from Sketchfab: https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b. Licensed under Creative Commons Attribution 4.0 (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/.
+## Build status
+This is an early playable build, not a finished commercial-quality release. It still needs to be opened and tested in Godot on a real device, followed by visual and performance tuning. An Android APK has not been exported yet.
