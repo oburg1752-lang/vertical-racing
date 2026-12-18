@@ -250,7 +250,7 @@ func _create_ui() -> void:
 	message_label.add_theme_color_override("font_shadow_color", Color(0.8, 0.0, 0.55, 0.95))
 	message_label.add_theme_constant_override("shadow_offset_x", 2)
 	message_label.add_theme_constant_override("shadow_offset_y", 2)
-	message_label.text = "NIGHT CITY"
+	message_label.text = ""
 	layer.add_child(message_label)
 
 	left_button = _make_control_button(layer, "◀", Vector2(22, -112), Control.PRESET_BOTTOM_LEFT)
