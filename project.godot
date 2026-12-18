@@ -1,5 +1,4 @@
-; Engine configuration file.
-; OBURG1752 RACING - Godot 4 project
+; OBURG1752 RACING - high quality Godot 4 project
 config_version=5
 
 [application]
@@ -7,18 +6,17 @@ config/name="OBURG1752 RACING"
 run/main_scene="res://Main.tscn"
 
 [display]
-window/size/viewport_width=1600
-window/size/viewport_height=900
-window/size/window_width_override=1600
-window/size/window_height_override=900
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1920
+window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
 
 [rendering]
-renderer/rendering_method="mobile"
+renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="mobile"
-textures/default_filters/use_nearest_mipmap_filter=false
 anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.008, 0.006, 0.025, 1)
 
