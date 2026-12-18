@@ -410,12 +410,18 @@ func _setup_ui() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
 
+    # Controls need a Control parent so their anchors are measured against the screen.
+    var ui_root := Control.new()
+    ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(ui_root)
+
     var panel := PanelContainer.new()
     panel.anchor_left = 0.02
     panel.anchor_top = 0.025
     panel.anchor_right = 0.62
     panel.anchor_bottom = 0.12
-    layer.add_child(panel)
+    ui_root.add_child(panel)
     status_label = Label.new()
     status_label.text = "GROZNY CITY • запуск…"
     panel.add_child(status_label)
@@ -427,13 +433,13 @@ func _setup_ui() -> void:
     restart_button.anchor_right = 0.98
     restart_button.anchor_bottom = 0.12
     restart_button.pressed.connect(_respawn_vehicle)
-    layer.add_child(restart_button)
+    ui_root.add_child(restart_button)
 
     # Racing-game layout: steering on the lower left, pedals on the lower right.
-    _add_hold_button(layer, "◀", "steer_left", 0.025, 0.79, 0.135, 0.97)
-    _add_hold_button(layer, "▶", "steer_right", 0.145, 0.79, 0.255, 0.97)
-    _add_hold_button(layer, "ТОРМОЗ", "brake", 0.715, 0.81, 0.835, 0.97)
-    _add_hold_button(layer, "ГАЗ", "accelerate", 0.85, 0.76, 0.98, 0.97)
+    _add_hold_button(ui_root, "◀", "steer_left", 0.025, 0.79, 0.135, 0.97)
+    _add_hold_button(ui_root, "▶", "steer_right", 0.145, 0.79, 0.255, 0.97)
+    _add_hold_button(ui_root, "ТОРМОЗ", "brake", 0.715, 0.81, 0.835, 0.97)
+    _add_hold_button(ui_root, "ГАЗ", "accelerate", 0.85, 0.76, 0.98, 0.97)
 
 func _add_hold_button(parent: Control, caption: String, action: String, left: float, top: float, right: float, bottom: float) -> void:
     var button := Button.new()
