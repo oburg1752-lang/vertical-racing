@@ -3,8 +3,8 @@ extends Control
 
 var car: Node3D
 var geojson_path := "res://assets/maps/mayrtup.geojson"
-var center_lat := 43.20411
-var center_lon := 46.13238
+var center_lat := 43.194565
+var center_lon := 46.139272
 var full_map := false
 var map_range := 260.0
 var roads: Array = []
@@ -230,7 +230,7 @@ func _draw() -> void:
 
     draw_rect(Rect2(Vector2.ZERO, size), Color(0.25, 0.68, 0.82, 0.95), false, 3.0)
     draw_rect(Rect2(Vector2(7, 7), Vector2(size.x - 14, 25)), Color(0.015, 0.025, 0.035, 0.82), true)
-    draw_string(ThemeDB.fallback_font, Vector2(15, 25), "MAYRTUP  •  NAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.9, 0.96, 1.0))
+    draw_string(ThemeDB.fallback_font, Vector2(15, 25), "DAVLETMURZAEVA  •  NAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.9, 0.96, 1.0))
     var hint := "TAP TO CLOSE" if full_map else "TAP TO EXPAND"
     draw_string(ThemeDB.fallback_font, Vector2(12, size.y - 10), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.65, 0.82, 0.88))
 
@@ -255,7 +255,7 @@ func _toggle_map() -> void:
         offset_top = 0
         offset_right = 0
         offset_bottom = 0
-        map_range = 620.0
+        map_range = 1000.0
     else:
         anchor_left = 1.0
         anchor_top = 0.0
