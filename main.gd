@@ -39,14 +39,11 @@ var barrier_material: StandardMaterial3D
 
 func _ready() -> void:
     _setup_environment()
-    _build_track()
-    _build_city()
-    _build_start_line()
+    _build_mayrtup_world()
     _build_player()
-    _build_opponents()
     _build_camera()
     _build_hud()
-    _show_message("NIGHT RACE  •  3 LAPS")
+    _show_message("MAYRTUP  •  FREE DRIVE")
     set_physics_process(true)
 
 func _setup_environment() -> void:
@@ -115,6 +112,15 @@ func _mesh_cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, 
     node.material_override = material
     parent.add_child(node)
     return node
+
+func _build_mayrtup_world() -> void:
+    var map_script = load("res://mayrtup_map_detailed.gd")
+    if map_script == null:
+        push_error("Mayrtup map script could not be loaded")
+        return
+    var map_node = map_script.new()
+    map_node.name = "Real Mayrtup village map"
+    add_child(map_node)
 
 func _build_track() -> void:
     var ground := _mesh_box(self, Vector3(900, 1, 900), Vector3(0, -1.2, 0), _mat(Color(0.055, 0.12, 0.09), 0, 1))
@@ -250,8 +256,8 @@ func _make_car(color: Color, player := false) -> Node3D:
 func _build_player() -> void:
     car = Node3D.new()
     car.name = "Player car"
-    car.position = Vector3(-14.0, 0, -TRACK_RADIUS + 1.0)
-    car.rotation.y = -PI * 0.5
+    car.position = Vector3(0.1, 0, -33.0)
+    car.rotation.y = PI * 0.5
     last_angle = fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
     car_body = _make_car(Color(0.035, 0.28, 0.95), true)
     car.add_child(car_body)
@@ -430,6 +436,9 @@ func _update_opponents(delta: float) -> void:
         node.rotation.y = -a + PI
 
 func _update_race_progress() -> void:
+    return
+
+func _legacy_update_race_progress() -> void:
     var a := fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
     if last_angle > 5.5 and a < 0.5 and speed > 8.0 and absf(car.position.length() - TRACK_RADIUS) < 28.0:
         lap += 1
@@ -458,13 +467,13 @@ func _update_hud() -> void:
     hud_speed.text = "%03d KM/H" % int(absf(speed) * 3.6)
     var gear := clampi(int(absf(speed) / 13.0) + 1, 1, 6)
     hud_gear.text = "GEAR %d  •  SPORT" % gear
-    hud_lap.text = "LAP %d / %d" % [min(lap, LAPS_TO_WIN), LAPS_TO_WIN]
+    hud_lap.text = "MAYRTUP  •  FREE DRIVE"
     hud_time.text = "%02d:%05.2f" % [int(race_time / 60.0), fmod(race_time, 60.0)]
     hud_nitro.value = nitro
 
 func _reset_car() -> void:
-    car.position = Vector3(-14.0, 0, -TRACK_RADIUS + 1.0)
-    car.rotation.y = -PI * 0.5
+    car.position = Vector3(0.1, 0, -33.0)
+    car.rotation.y = PI * 0.5
     last_angle = fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
     speed = 0
     steer = 0
