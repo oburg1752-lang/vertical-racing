@@ -107,12 +107,17 @@ func _process(delta: float) -> void:
 			camera.look_at(camera.global_position - car.global_transform.basis.z * 12.0 + Vector3.UP * 0.05, Vector3.UP)
 		elif camera_mode == 2:
 			var close_pos := car.global_position + car.global_transform.basis.z * 5.0 + Vector3.UP * 2.4
-			camera.global_position = camera.global_position.lerp(close_pos, minf(delta * 5.0, 1.0))
+			# Keep the camera locked to the car so acceleration cannot leave it lagging behind.
+			camera.global_position = close_pos
 			camera.look_at(car.global_position + Vector3.UP * 0.95, Vector3.UP)
 		else:
 			var far_pos := car.global_position + car.global_transform.basis.z * 10.8 + Vector3.UP * 5.8
-			camera.global_position = camera.global_position.lerp(far_pos, minf(delta * 4.0, 1.0))
+			camera.global_position = far_pos
 			camera.look_at(car.global_position + Vector3.UP * 1.2 - car.global_transform.basis.z * 5.0, Vector3.UP)
+		if camera:
+			# Layer 1: city + cockpit. Layer 2: exterior BMW model.
+			# Hide only the exterior body in driver view so it cannot cover the wheel/dashboard.
+			camera.cull_mask = 1 if camera_mode == 1 else 3
 		if cockpit_root:
 			cockpit_root.visible = camera_mode == 1
 		if camera_mode_button:
@@ -289,6 +294,13 @@ func _create_player() -> void:
 			for z in [-1.35, 1.35]:
 				var wheel := _add_cylinder(car_visual, 0.42, 0.42, 0.25, Vector3(x, 0.4, z), Color(0.015, 0.015, 0.018), 0.85)
 				wheel.rotation_degrees = Vector3(0, 0, 90)
+	if car_visual:
+		_set_car_render_layer(car_visual)
+
+func _set_car_render_layer(root: Node) -> void:
+	for node in root.find_children("*", "VisualInstance3D", true, true):
+		var visual := node as VisualInstance3D
+		visual.layers = 2
 
 func _get_visual_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
@@ -311,23 +323,26 @@ func _create_cockpit() -> void:
 	var dash_mat := _material(Color(0.025, 0.032, 0.04), 0.34, 0.18)
 	var trim_mat := _material(Color(0.12, 0.14, 0.16), 0.28, 0.62)
 	var screen_mat := _material(Color(0.015, 0.09, 0.12), 0.22, 0.25, Color(0.02, 0.25, 0.38))
-	_add_box(cockpit_root, Vector3(1.55, 0.16, 0.30), Vector3(0, -0.63, -0.82), dash_mat)
-	_add_box(cockpit_root, Vector3(0.62, 0.12, 0.025), Vector3(0, -0.53, -0.72), screen_mat)
+	# Dashboard is deliberately broad and close to the driver camera.
+	_add_box(cockpit_root, Vector3(1.85, 0.22, 0.38), Vector3(0, -0.67, -0.88), dash_mat)
+	_add_box(cockpit_root, Vector3(0.72, 0.16, 0.035), Vector3(0, -0.52, -0.94), screen_mat)
+	# Steering wheel faces the driver (the camera looks along local -Z).
 	var wheel := MeshInstance3D.new()
 	var wheel_mesh := TorusMesh.new()
-	wheel_mesh.inner_radius = 0.035
-	wheel_mesh.outer_radius = 0.31
-	wheel_mesh.rings = 32
-	wheel_mesh.ring_segments = 12
+	wheel_mesh.inner_radius = 0.285
+	wheel_mesh.outer_radius = 0.355
+	wheel_mesh.rings = 40
+	wheel_mesh.ring_segments = 16
 	wheel.mesh = wheel_mesh
-	wheel.position = Vector3(0, -0.48, -0.82)
+	wheel.position = Vector3(0, -0.39, -0.96)
 	wheel.material_override = trim_mat
 	cockpit_root.add_child(wheel)
-	_add_box(cockpit_root, Vector3(0.045, 0.25, 0.045), Vector3(0, -0.48, -0.84), trim_mat)
-	_add_box(cockpit_root, Vector3(0.28, 0.045, 0.045), Vector3(0, -0.48, -0.84), trim_mat)
-	_add_sphere(cockpit_root, Vector3(0, -0.48, -0.84), Vector3(0.10, 0.10, 0.06), Color(0.055, 0.07, 0.085), 0.3)
-	_add_box(cockpit_root, Vector3(0.24, 0.14, 0.02), Vector3(-0.24, -0.20, -0.73), screen_mat)
-	_add_box(cockpit_root, Vector3(0.24, 0.14, 0.02), Vector3(0.24, -0.20, -0.73), screen_mat)
+	_add_box(cockpit_root, Vector3(0.055, 0.29, 0.055), Vector3(0, -0.39, -0.98), trim_mat)
+	_add_box(cockpit_root, Vector3(0.34, 0.055, 0.055), Vector3(0, -0.39, -0.98), trim_mat)
+	_add_sphere(cockpit_root, Vector3(0, -0.39, -0.99), Vector3(0.13, 0.13, 0.07), Color(0.055, 0.07, 0.085), 0.3)
+	# Instrument binnacles behind the steering wheel.
+	_add_box(cockpit_root, Vector3(0.30, 0.17, 0.035), Vector3(-0.25, -0.12, -0.92), screen_mat)
+	_add_box(cockpit_root, Vector3(0.30, 0.17, 0.035), Vector3(0.25, -0.12, -0.92), screen_mat)
 	cockpit_root.visible = false
 
 func _cycle_camera() -> void:
