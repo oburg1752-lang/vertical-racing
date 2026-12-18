@@ -298,7 +298,7 @@ func _create_player() -> void:
 		_set_car_render_layer(car_visual)
 
 func _set_car_render_layer(root: Node) -> void:
-	for node in root.find_children("*", "VisualInstance3D", true, true):
+	for node in root.find_children("*", "VisualInstance3D", true, false):
 		var visual := node as VisualInstance3D
 		visual.layers = 2
 
