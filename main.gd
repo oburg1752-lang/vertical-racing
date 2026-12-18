@@ -157,6 +157,7 @@ func _create_player() -> void:
 		var bmw_model := bmw_scene.instantiate() as Node3D
 		if bmw_model:
 			bmw_model.scale = Vector3.ONE * 0.2
+			bmw_model.rotation_degrees.y = 180.0 # Разворачиваем BMW задней частью к камере.
 			player.add_child(bmw_model)
 		else:
 			_build_car(player, Color(0.02, 0.34, 1.0), true)
