@@ -158,9 +158,11 @@ func _build_track() -> void:
         var tangent := Vector3(-sin(a), 0, cos(a))
         var side := Vector3(-tangent.z, 0, tangent.x)
         for sign in [-1.0, 1.0]:
-            _mesh_box(self, Vector3(2.2, 0.035, 0.24), mid + side * sign * (TRACK_WIDTH * 0.5 - 0.7), edge_mat).rotation.y = -a
+            var edge_line := _mesh_box(self, Vector3(2.2, 0.035, 0.24), mid + side * sign * (TRACK_WIDTH * 0.5 - 0.7), edge_mat)
+            edge_line.rotation.y = -a
         if i % 4 == 0:
-            _mesh_box(self, Vector3(1.8, 0.025, 0.16), mid, line_mat).rotation.y = -a
+            var center_line := _mesh_box(self, Vector3(1.8, 0.025, 0.16), mid, line_mat)
+            center_line.rotation.y = -a
     _build_barriers()
 
 func _build_barriers() -> void:
@@ -201,7 +203,8 @@ func _build_city() -> void:
         var a := TAU * float(i) / 64.0
         var p := Vector3(cos(a) * (TRACK_RADIUS + TRACK_WIDTH * 0.5 + 5), 0, sin(a) * (TRACK_RADIUS + TRACK_WIDTH * 0.5 + 5))
         _mesh_cylinder(self, 0.16, 9.0, p + Vector3(0, 4.5, 0), barrier_material)
-        _mesh_box(self, Vector3(2.2, 0.18, 0.3), p + Vector3(0, 9, 0), lamp_mat).rotation.y = -a
+        var lamp_head := _mesh_box(self, Vector3(2.2, 0.18, 0.3), p + Vector3(0, 9, 0), lamp_mat)
+        lamp_head.rotation.y = -a
     var tree_mat := _mat(Color(0.055, 0.19, 0.12), 0, 0.9)
     var trunk_mat := _mat(Color(0.2, 0.13, 0.08), 0, 0.9)
     for i in range(90):
@@ -236,7 +239,8 @@ func _make_car(color: Color, player := false) -> Node3D:
         for z in [-1.48, 1.48]:
             var wheel := _mesh_cylinder(root, 0.48, 0.32, Vector3(side * 1.08, 0.48, z), rubber)
             wheel.rotation.z = PI * 0.5
-            _mesh_cylinder(root, 0.25, 0.34, Vector3(side * 1.08, 0.48, z), metal).rotation.z = PI * 0.5
+            var rim := _mesh_cylinder(root, 0.25, 0.34, Vector3(side * 1.08, 0.48, z), metal)
+            rim.rotation.z = PI * 0.5
     if player:
         var spoiler := _mesh_box(root, Vector3(2.2, 0.12, 0.42), Vector3(0, 1.65, 1.72), paint)
         spoiler.rotation.x = -0.06
@@ -246,7 +250,8 @@ func _build_player() -> void:
     car = Node3D.new()
     car.name = "Player car"
     car.position = Vector3(-4.2, 0, -TRACK_RADIUS + 14)
-    car.rotation.y = PI
+    car.rotation.y = -PI * 0.5
+    last_angle = 0.0
     car_body = _make_car(Color(0.035, 0.28, 0.95), true)
     car.add_child(car_body)
     add_child(car)
@@ -424,9 +429,8 @@ func _update_opponents(delta: float) -> void:
         node.rotation.y = -a + PI * 0.5
 
 func _update_race_progress() -> void:
-    var a := atan2(car.position.z, car.position.x)
-    var delta_angle := wrapf(a - last_angle, -PI, PI)
-    if delta_angle < -0.025 and speed > 8.0 and car.position.distance_to(Vector3(0, 0, 0)) > TRACK_RADIUS - 28 and car.position.distance_to(Vector3.ZERO) < TRACK_RADIUS + 28:
+    var a := fposmod(atan2(car.position.z, car.position.x) + PI * 0.5, TAU)
+    if last_angle > 5.5 and a < 0.5 and speed > 8.0 and absf(car.position.length() - TRACK_RADIUS) < 28.0:
         lap += 1
         if lap_started > 0:
             var current_lap := race_time - lap_started
@@ -459,7 +463,8 @@ func _update_hud() -> void:
 
 func _reset_car() -> void:
     car.position = Vector3(-4.2, 0, -TRACK_RADIUS + 14)
-    car.rotation.y = PI
+    car.rotation.y = -PI * 0.5
+    last_angle = 0.0
     speed = 0
     steer = 0
     _show_message("CAR RESET")
