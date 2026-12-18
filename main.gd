@@ -39,7 +39,7 @@ func _physics_process(delta: float) -> void:
 	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or right_pressed
 
 	var forward := -car.global_transform.basis.z
-	var velocity := car.get_meta("velocity", Vector3.ZERO) as Vector3
+	var velocity: Vector3 = car.get_meta("velocity", Vector3.ZERO)
 	var forward_speed := velocity.dot(forward)
 	var acceleration := 15.0
 	var max_forward_speed := 52.0
@@ -332,7 +332,9 @@ func _update_hud() -> void:
 	if speed_label:
 		speed_label.text = "%03d" % int(speed_kmh)
 	if gear_label:
-		var gear := "R" if speed_kmh < -1.0 else ("D" if speed_kmh > 1.0 else "N")
+		var velocity: Vector3 = car.get_meta("velocity", Vector3.ZERO) if car else Vector3.ZERO
+		var forward_speed := velocity.dot(-car.global_transform.basis.z) if car else 0.0
+		var gear := "R" if forward_speed < -1.0 else ("D" if forward_speed > 1.0 else "N")
 		gear_label.text = "KM/H     GEAR %s" % gear
 
 func _material(color: Color, roughness: float = 0.7, metallic: float = 0.0, emission: Color = Color.BLACK) -> StandardMaterial3D:
