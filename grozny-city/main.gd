@@ -118,7 +118,7 @@ func _make_road(points: Array[Vector3], kind: String) -> void:
         surface.add_vertex(b + side + lift)
         surface.add_vertex(b - side + lift)
 
-    var road_mesh := surface.commit()
+    surface.generate_normals()\n    var road_mesh := surface.commit()
     if road_mesh == null:
         return
     var road := MeshInstance3D.new()
@@ -190,7 +190,7 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
         mesh_tool.add_vertex(Vector3(p1.x, height, p1.y))
         mesh_tool.add_vertex(Vector3(p2.x, height, p2.y))
 
-    var building_mesh := mesh_tool.commit()
+    mesh_tool.generate_normals()\n    var building_mesh := mesh_tool.commit()
     if building_mesh == null:
         return
     var building := MeshInstance3D.new()
