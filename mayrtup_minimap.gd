@@ -11,6 +11,7 @@ var roads: Array = []
 var buildings: Array = []
 var parks: Array = []
 var water: Array = []
+var points_of_interest: Array = []
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_STOP
@@ -51,6 +52,70 @@ func _load_features() -> void:
                 water.append(coords[0])
             elif natural in ["wood", "scrub"] or land in ["forest", "grass", "meadow", "village_green"] or leisure in ["park", "garden", "playground"]:
                 parks.append(coords[0])
+            if _is_poi(props):
+                var center := _ring_center(coords[0])
+                points_of_interest.append({"point": center, "kind": _poi_kind(props), "name": str(props.get("name", ""))})
+        elif kind == "Point" and _is_poi(props):
+            points_of_interest.append({"point": coords, "kind": _poi_kind(props), "name": str(props.get("name", ""))})
+
+func _is_poi(props: Dictionary) -> bool:
+    for key in ["amenity", "shop", "tourism", "public_transport", "historic", "healthcare", "emergency", "office", "craft", "sport"]:
+        if props.has(key):
+            return true
+    return str(props.get("highway", "")) in ["bus_stop", "services", "rest_area"] or str(props.get("railway", "")) == "station"
+
+func _poi_kind(props: Dictionary) -> String:
+    if props.has("amenity"):
+        return str(props["amenity"])
+    if props.has("shop"):
+        return "shop"
+    if props.has("tourism"):
+        return str(props["tourism"])
+    if props.has("public_transport") or str(props.get("highway", "")) == "bus_stop":
+        return "bus_stop"
+    if props.has("healthcare"):
+        return "healthcare"
+    if props.has("historic"):
+        return "historic"
+    if props.has("emergency"):
+        return "emergency"
+    if props.has("sport"):
+        return "sport"
+    return "place"
+
+func _ring_center(ring: Array) -> Array:
+    var lon_sum := 0.0
+    var lat_sum := 0.0
+    var count := 0
+    for p in ring:
+        if p is Array and p.size() >= 2:
+            lon_sum += float(p[0])
+            lat_sum += float(p[1])
+            count += 1
+    if count == 0:
+        return [center_lon, center_lat]
+    return [lon_sum / count, lat_sum / count]
+
+func _poi_symbol(kind: String) -> String:
+    match kind:
+        "school", "kindergarten", "college", "university": return "S"
+        "place_of_worship": return "M"
+        "hospital", "clinic", "doctors", "pharmacy", "healthcare": return "+"
+        "fire_station", "police": return "!"
+        "shop", "convenience", "supermarket": return "$"
+        "bus_stop": return "B"
+        "fuel": return "F"
+        "restaurant", "cafe", "fast_food": return "R"
+        "playground", "sports_centre", "sport": return "P"
+        "town", "village", "hamlet": return "T"
+        _: return "•"
+
+func _poi_color(kind: String) -> Color:
+    if kind in ["school", "kindergarten", "college", "university"]: return Color(1.0, 0.78, 0.25)
+    if kind == "place_of_worship": return Color(0.65, 0.78, 1.0)
+    if kind in ["hospital", "clinic", "doctors", "pharmacy", "healthcare", "fire_station", "police", "emergency"]: return Color(1.0, 0.35, 0.32)
+    if kind in ["shop", "convenience", "supermarket"]: return Color(0.3, 0.9, 0.62)
+    return Color(0.4, 0.82, 1.0)
 
 func _world_point(point) -> Vector3:
     var lon := float(point[0])
@@ -107,6 +172,21 @@ func _draw() -> void:
             line_color = Color(0.72, 0.76, 0.74, 1.0)
             line_width = 2.8
         draw_polyline(points, line_color, line_width, true)
+
+    # Named real-world map features and services.
+    for poi in points_of_interest:
+        var p := _screen_point(poi["point"])
+        if p.x < -18 or p.y < -18 or p.x > size.x + 18 or p.y > size.y + 18:
+            continue
+        var kind := str(poi["kind"])
+        var symbol := _poi_symbol(kind)
+        var color := _poi_color(kind)
+        draw_circle(p, 8.0, Color(0.015, 0.025, 0.035, 0.96))
+        draw_circle(p, 6.0, color)
+        draw_string(ThemeDB.fallback_font, p + Vector2(-4, 4), symbol, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.02, 0.04, 0.05))
+        var poi_name := str(poi["name"])
+        if full_map and not poi_name.is_empty():
+            draw_string(ThemeDB.fallback_font, p + Vector2(10, 4), poi_name, HORIZONTAL_ALIGNMENT_LEFT, 180, 10, Color(0.94, 0.97, 1.0))
 
     # Car position and heading indicator.
     var c := size * 0.5
