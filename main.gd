@@ -46,7 +46,7 @@ func _ready() -> void:
     _build_opponents()
     _build_camera()
     _build_hud()
-    _show_message("3  •  2  •  1  •  GO!")
+    _show_message("NIGHT RACE  •  3 LAPS")
     set_physics_process(true)
 
 func _setup_environment() -> void:
