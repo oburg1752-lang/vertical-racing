@@ -97,8 +97,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if camera and car:
-		var behind := car.global_transform.basis.z * 9.5
-		var target := car.global_position + behind + Vector3.UP * 5.0
+		var behind := car.global_transform.basis.z * 10.8
+		var target := car.global_position + behind + Vector3.UP * 5.8
 		camera.global_position = camera.global_position.lerp(target, minf(delta * 4.0, 1.0))
 		camera.look_at(car.global_position + Vector3.UP * 1.2 - car.global_transform.basis.z * 5.0, Vector3.UP)
 
@@ -146,6 +146,14 @@ func _create_roads() -> void:
 		var p := float(i) * ROAD_SPACING
 		_add_box(self, Vector3(ROAD_WIDTH, 0.12, CITY_LIMIT * 2.0), Vector3(p, -0.12, 0), road_mat)
 		_add_box(self, Vector3(CITY_LIMIT * 2.0, 0.12, ROAD_WIDTH), Vector3(0, -0.12, p), road_mat)
+		# Dashed lane separators and continuous road-edge markings.
+		for lane_offset in [-5.0, 5.0]:
+			for dash in range(-17, 18):
+				_add_box(self, Vector3(0.12, 0.018, 4.0), Vector3(p + lane_offset, -0.045, float(dash) * 10.0), line_mat)
+				_add_box(self, Vector3(4.0, 0.018, 0.12), Vector3(float(dash) * 10.0, -0.045, p + lane_offset), line_mat)
+		for edge in [-9.1, 9.1]:
+			_add_box(self, Vector3(0.16, 0.02, CITY_LIMIT * 2.0), Vector3(p + edge, -0.044, 0), Color(0.88, 0.87, 0.79), 0.8)
+			_add_box(self, Vector3(CITY_LIMIT * 2.0, 0.02, 0.16), Vector3(0, -0.044, p + edge), Color(0.88, 0.87, 0.79), 0.8)
 		# Sidewalks and curbs on both sides of each street.
 		for side in [-1.0, 1.0]:
 			_add_box(self, Vector3(2.2, 0.22, CITY_LIMIT * 2.0), Vector3(p + side * 11.1, -0.03, 0), sidewalk_mat)
@@ -186,6 +194,12 @@ func _create_building(pos: Vector3, height: float, width: float, depth: float, s
 	_add_box(root, Vector3(width, height, depth), Vector3(0, height * 0.5, 0), wall, 0.88)
 	_add_box(root, Vector3(width + 0.35, 0.45, depth + 0.35), Vector3(0, 0.25, 0), Color(0.19, 0.20, 0.21), 0.85)
 	_add_box(root, Vector3(width + 0.5, 0.35, depth + 0.5), Vector3(0, height + 0.12, 0), Color(0.20, 0.22, 0.24), 0.8)
+	# Visible floor bands and facade corner columns.
+	for floor_band in range(1, floors):
+		var band_y := float(floor_band) * 3.0
+		_add_box(root, Vector3(width + 0.18, 0.12, depth + 0.18), Vector3(0, band_y, 0), Color(0.24, 0.25, 0.26), 0.72)
+	for facade_x in [-width * 0.5 + 0.45, width * 0.5 - 0.45]:
+		_add_box(root, Vector3(0.22, height - 0.8, 0.24), Vector3(facade_x, height * 0.5, depth * 0.5 + 0.08), Color(0.25, 0.27, 0.28), 0.78)
 	var glass := _material(Color(0.035, 0.09, 0.13), 0.18, 0.45)
 	var lit_glass := _material(Color(0.75, 0.57, 0.30), 0.24, 0.15, Color(0.55, 0.32, 0.12))
 	var columns := maxi(3, int(width / 3.5))
@@ -196,10 +210,26 @@ func _create_building(pos: Vector3, height: float, width: float, depth: float, s
 			var window_mat := lit_glass if randf() < 0.16 else glass
 			_add_box(root, Vector3(1.35, 1.65, 0.08), Vector3(x, y, depth * 0.5 + 0.045), window_mat)
 			_add_box(root, Vector3(1.35, 1.65, 0.08), Vector3(x, y, -depth * 0.5 - 0.045), glass)
+			_add_box(root, Vector3(1.48, 0.10, 0.18), Vector3(x, y - 0.88, depth * 0.5 + 0.08), Color(0.22, 0.24, 0.25), 0.7)
+	# Side windows make the buildings look complete from every driving angle.
+	var side_rows := maxi(2, int(depth / 3.8))
+	for floor_index in range(floors):
+		var side_y := 1.8 + float(floor_index) * 3.0
+		for side_index in range(side_rows):
+			var side_z := -depth * 0.5 + 2.0 + float(side_index) * ((depth - 4.0) / float(maxi(side_rows - 1, 1)))
+			_add_box(root, Vector3(0.08, 1.55, 1.3), Vector3(width * 0.5 + 0.045, side_y, side_z), glass)
+			_add_box(root, Vector3(0.08, 1.55, 1.3), Vector3(-width * 0.5 - 0.045, side_y, side_z), glass)
 	# Shopfront glass on street level.
 	for x in [-width * 0.28, 0.0, width * 0.28]:
 		_add_box(root, Vector3(width * 0.22, 2.3, 0.07), Vector3(x, 1.35, depth * 0.5 + 0.06), glass)
 	_add_box(root, Vector3(width * 0.9, 0.32, 0.18), Vector3(0, 2.75, depth * 0.5 + 0.14), Color(0.12, 0.16, 0.18), 0.55)
+	# Selected buildings receive projecting balconies and dark metal rails.
+	if posmod(style, 2) == 0:
+		for balcony_floor in range(1, floors):
+			if balcony_floor % 2 == 0:
+				var balcony_y := float(balcony_floor) * 3.0
+				_add_box(root, Vector3(width * 0.72, 0.14, 1.0), Vector3(0, balcony_y, depth * 0.5 + 0.48), Color(0.31, 0.33, 0.34), 0.72)
+				_add_box(root, Vector3(width * 0.72, 0.72, 0.08), Vector3(0, balcony_y + 0.42, depth * 0.5 + 0.92), Color(0.12, 0.15, 0.17), 0.35)
 
 func _create_tree(pos: Vector3) -> void:
 	var root := Node3D.new()
@@ -230,9 +260,9 @@ func _create_player() -> void:
 			var bounds := _get_visual_bounds(car_visual)
 			var size := maxf(bounds.size.x, bounds.size.z)
 			if size > 0.001:
-				car_visual.scale = Vector3.ONE * (4.4 / size)
+				car_visual.scale = Vector3.ONE * (5.3 / size)
 			else:
-				car_visual.scale = Vector3.ONE * 0.4
+				car_visual.scale = Vector3.ONE * 0.48
 	else:
 		push_warning("BMW GLB failed to load; using a simple temporary placeholder.")
 		car_visual = Node3D.new()
