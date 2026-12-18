@@ -65,7 +65,7 @@ func _load_features() -> void:
                 points_of_interest.append({"point": center, "kind": _poi_kind(props), "name": str(props.get("name", ""))})
         elif kind == "Point" and _is_poi(props):
             points_of_interest.append({"point": coords, "kind": _poi_kind(props), "name": str(props.get("name", ""))})
-        if feature_index % 250 == 0:
+        if feature_index % 100 == 0:
             await get_tree().process_frame
 
 func _is_poi(props: Dictionary) -> bool:
@@ -134,6 +134,15 @@ func _world_point(point) -> Vector3:
     var z := -(lat - center_lat) * 110540.0
     return Vector3(x, 0.0, z)
 
+func _is_point_near(point) -> bool:
+    if not is_instance_valid(car):
+        return false
+    var world := _world_point(point)
+    var dx := world.x - car.global_position.x
+    var dz := world.z - car.global_position.z
+    var limit := map_range * 1.35
+    return dx * dx + dz * dz <= limit * limit
+
 func _screen_point(point) -> Vector2:
     var world := _world_point(point)
     var local := car.to_local(world)
@@ -143,6 +152,8 @@ func _screen_point(point) -> Vector2:
 
 func _draw_ring(ring: Array, color: Color) -> void:
     if ring.size() < 3 or not is_instance_valid(car):
+        return
+    if not _is_point_near(_ring_center(ring)):
         return
     var points := PackedVector2Array()
     for point in ring:
@@ -168,6 +179,13 @@ func _draw() -> void:
     for road in roads:
         var coords: Array = road["coords"]
         if coords.size() < 2:
+            continue
+        var visible := false
+        for point in coords:
+            if _is_point_near(point):
+                visible = true
+                break
+        if not visible:
             continue
         var points := PackedVector2Array()
         for point in coords:
