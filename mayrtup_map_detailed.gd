@@ -258,17 +258,20 @@ func _building(ring: Array,tags: Dictionary) -> void:
         wall_st.set_normal(normal); wall_st.add_vertex(b1)
         wall_st.set_normal(normal); wall_st.add_vertex(a1)
 
-    # Batch approximate roofs into one mesh for the entire village.
-    var roof_peak := Vector3(center.x,h+1.15,center.y)
-    for i in range(poly.size()):
-        var a2: Vector2 = poly[i]
-        var b2: Vector2 = poly[(i+1)%poly.size()]
-        var a3 := Vector3(a2.x,h,a2.y)
-        var b3 := Vector3(b2.x,h,b2.y)
-        var normal := (b3-a3).cross(roof_peak-a3).normalized()
-        roof_st.set_normal(normal); roof_st.add_vertex(a3)
-        roof_st.set_normal(normal); roof_st.add_vertex(b3)
-        roof_st.set_normal(normal); roof_st.add_vertex(roof_peak)
+    # Build a roof cap that follows the actual footprint instead of
+    # pulling every edge to one center point (which made pyramid-like objects).
+    var roof_tris := Geometry2D.triangulate_polygon(poly)
+    var roof_y := h + 0.12
+    for ti in range(0, roof_tris.size(), 3):
+        var ra: Vector2 = poly[roof_tris[ti]]
+        var rb: Vector2 = poly[roof_tris[ti + 1]]
+        var rc: Vector2 = poly[roof_tris[ti + 2]]
+        var va := Vector3(ra.x, roof_y, ra.y)
+        var vb := Vector3(rb.x, roof_y, rb.y)
+        var vc := Vector3(rc.x, roof_y, rc.y)
+        roof_st.set_normal(Vector3.UP); roof_st.add_vertex(va)
+        roof_st.set_normal(Vector3.UP); roof_st.add_vertex(vb)
+        roof_st.set_normal(Vector3.UP); roof_st.add_vertex(vc)
 
 func _height(tags: Dictionary) -> float:
     var h:=str(tags.get("height","")).replace("m","").strip_edges()
