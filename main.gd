@@ -1,6 +1,6 @@
 extends Node3D
 
-const LANES := [-2.4, 0.0, 2.4]
+const LANES := [-4.2, -1.4, 1.4, 4.2]
 const PLAYER_Z := 3.0
 const ROAD_WRAP_Z := -96.0
 const ROAD_DASH_COUNT := 9
@@ -98,10 +98,10 @@ func _setup_world() -> void:
 	add_child(sun)
 
 func _create_road() -> void:
-	_add_box(self, Vector3(9.2, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
+	_add_box(self, Vector3(13.2, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
 	_add_box(self, Vector3(60.0, 0.2, 110.0), Vector3(0, -0.5, -44), Color(0.20, 0.48, 0.19), 1.0)
 
-	for x in [-4.85, 4.85]:
+	for x in [-6.9, 6.9]:
 		_add_box(self, Vector3(0.62, 0.14, 110.0), Vector3(x, -0.015, -44), Color(0.82, 0.12, 0.10), 0.78)
 		_add_box(self, Vector3(0.20, 0.16, 110.0), Vector3(x, 0.045, -44), Color(1.0, 0.86, 0.18), 0.55)
 		_add_box(self, Vector3(0.12, 0.035, 110.0), Vector3(x * 0.91, 0.04, -44), Color(0.92, 0.94, 0.98), 0.6)
@@ -174,9 +174,9 @@ func _create_player() -> void:
 
 func _create_camera() -> void:
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 8.2, 19.0)
-	camera.look_at(Vector3(0, 0.7, -2.5), Vector3.UP)
-	camera.fov = 62.0
+	camera.position = Vector3(0, 9.2, 21.5)
+	camera.look_at(Vector3(0, 0.7, -5.0), Vector3.UP)
+	camera.fov = 70.0
 	camera.far = 150.0
 	add_child(camera)
 	camera.current = true
@@ -230,11 +230,11 @@ func _make_control_button(parent: Node, caption: String, offset: Vector2, anchor
 
 func _change_lane(direction: int) -> void:
 	if not game_over:
-		lane_index = clampi(lane_index + direction, 0, 2)
+		lane_index = clampi(lane_index + direction, 0, LANES.size() - 1)
 
 func _spawn_obstacle() -> void:
 	var obstacle := Node3D.new()
-	obstacle.position = Vector3(LANES[randi_range(0, 2)], 0.0, -34.0)
+	obstacle.position = Vector3(LANES[randi_range(0, LANES.size() - 1)], 0.0, -34.0)
 	add_child(obstacle)
 	var traffic_colors: Array[Color] = [
 		Color(0.92, 0.12, 0.08), Color(0.95, 0.68, 0.08),
@@ -242,7 +242,7 @@ func _spawn_obstacle() -> void:
 		Color(0.10, 0.12, 0.16), Color(0.12, 0.62, 0.34)
 	]
 	_build_car(obstacle, traffic_colors[randi_range(0, traffic_colors.size() - 1)], false)
-	obstacle.scale = Vector3.ONE * 0.42 # Размер в мировых единицах близок к главной BMW (её масштаб 0.55).
+	obstacle.scale = Vector3.ONE * 0.90 # Увеличиваем встречные автомобили до сопоставимого с BMW видимого размера.
 	obstacles.append(obstacle)
 
 func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
