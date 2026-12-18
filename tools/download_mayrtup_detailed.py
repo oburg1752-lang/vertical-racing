@@ -53,11 +53,28 @@ def main():
  way["tourism"]({box});
  way["barrier"]({box});
  way["man_made"]({box});
+ way["public_transport"]({box});
+ way["railway"]({box});
+ way["historic"]({box});
+ way["healthcare"]({box});
+ way["emergency"]({box});
+ way["office"]({box});
+ way["craft"]({box});
+ way["sport"]({box});
  node["natural"="tree"]({box});
  node["amenity"]({box});
  node["shop"]({box});
  node["tourism"]({box});
  node["place"]({box});
+ node["public_transport"]({box});
+ node["highway"="bus_stop"]({box});
+ node["railway"]({box});
+ node["historic"]({box});
+ node["healthcare"]({box});
+ node["emergency"]({box});
+ node["office"]({box});
+ node["craft"]({box});
+ node["sport"]({box});
 );
 out body geom;"""
     errors, osm = [], None
@@ -82,7 +99,7 @@ out body geom;"""
         return 1
     (OUT / "mayrtup.osm.json").write_text(json.dumps(osm, ensure_ascii=False), encoding="utf-8")
     features, seen, counts = [], set(), {}
-    area_tags = ("building", "landuse", "natural", "leisure", "amenity", "shop", "tourism", "man_made")
+    area_tags = ("building", "landuse", "natural", "leisure", "amenity", "shop", "tourism", "man_made", "public_transport", "railway", "historic", "healthcare", "emergency", "office", "craft", "sport")
     for el in osm.get("elements", []):
         typ, ident, tags = el.get("type"), el.get("id"), el.get("tags", {})
         if typ not in ("way", "node") or (typ, ident) in seen:
@@ -101,7 +118,7 @@ out body geom;"""
         features.append({"type": "Feature", "id": f"osm-{typ}-{ident}",
                          "properties": {"osm_type": typ, "osm_id": ident, **tags},
                          "geometry": geom})
-        cat = next((k for k in ("highway","building","landuse","natural","waterway","leisure","amenity","shop","tourism","barrier","man_made","place") if k in tags), "other")
+        cat = next((k for k in ("highway","building","landuse","natural","waterway","leisure","amenity","shop","tourism","barrier","man_made","public_transport","railway","historic","healthcare","emergency","office","craft","sport","place") if k in tags), "other")
         counts[cat] = counts.get(cat, 0) + 1
     geo = {"type":"FeatureCollection","name":"OBURG1752 — Майртуп",
            "bbox":[w,s,e,n],"features":features,
