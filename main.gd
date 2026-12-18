@@ -74,37 +74,54 @@ func _setup_world() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.12, 0.48, 0.95)
-	sky_material.sky_horizon_color = Color(0.62, 0.82, 1.0)
-	sky_material.ground_bottom_color = Color(0.18, 0.28, 0.16)
-	sky_material.ground_horizon_color = Color(0.58, 0.72, 0.48)
+	sky_material.sky_top_color = Color(0.008, 0.012, 0.055)
+	sky_material.sky_horizon_color = Color(0.12, 0.018, 0.20)
+	sky_material.ground_bottom_color = Color(0.006, 0.008, 0.025)
+	sky_material.ground_horizon_color = Color(0.035, 0.012, 0.07)
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.78, 0.86, 1.0)
-	environment.ambient_light_energy = 0.9
+	environment.ambient_light_color = Color(0.24, 0.20, 0.48)
+	environment.ambient_light_energy = 0.55
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.15
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.8
+	environment.glow_strength = 1.25
+	environment.glow_bloom = 0.12
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.58, 0.76, 0.94)
-	environment.fog_density = 0.004
+	environment.fog_light_color = Color(0.055, 0.018, 0.11)
+	environment.fog_density = 0.012
 	world.environment = environment
 	add_child(world)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -25.0, 0.0)
-	sun.light_energy = 1.35
-	sun.shadow_enabled = true
-	add_child(sun)
+	var moon_light := DirectionalLight3D.new()
+	moon_light.rotation_degrees = Vector3(-35.0, -25.0, 0.0)
+	moon_light.light_color = Color(0.38, 0.48, 1.0)
+	moon_light.light_energy = 0.42
+	moon_light.shadow_enabled = true
+	add_child(moon_light)
+
+	var cyan_light := OmniLight3D.new()
+	cyan_light.position = Vector3(-7.0, 5.0, -12.0)
+	cyan_light.light_color = Color(0.02, 0.65, 1.0)
+	cyan_light.light_energy = 2.2
+	cyan_light.omni_range = 22.0
+	add_child(cyan_light)
+	var pink_light := OmniLight3D.new()
+	pink_light.position = Vector3(7.0, 4.0, -30.0)
+	pink_light.light_color = Color(1.0, 0.025, 0.48)
+	pink_light.light_energy = 2.0
+	pink_light.omni_range = 24.0
+	add_child(pink_light)
 
 func _create_road() -> void:
-	_add_box(self, Vector3(18.0, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
-	_add_box(self, Vector3(60.0, 0.2, 110.0), Vector3(0, -0.5, -44), Color(0.20, 0.48, 0.19), 1.0)
+	_add_box(self, Vector3(18.0, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.018, 0.022, 0.045), 0.22)
+	_add_box(self, Vector3(60.0, 0.2, 110.0), Vector3(0, -0.5, -44), Color(0.012, 0.009, 0.028), 0.38)
 
 	for x in [-8.8, 8.8]:
-		_add_box(self, Vector3(0.62, 0.14, 110.0), Vector3(x, -0.015, -44), Color(0.82, 0.12, 0.10), 0.78)
-		_add_box(self, Vector3(0.20, 0.16, 110.0), Vector3(x, 0.045, -44), Color(1.0, 0.86, 0.18), 0.55)
-		_add_box(self, Vector3(0.12, 0.035, 110.0), Vector3(x * 0.91, 0.04, -44), Color(0.92, 0.94, 0.98), 0.6)
+		_add_box(self, Vector3(0.22, 0.12, 110.0), Vector3(x, 0.02, -44), Color(0.01, 0.04, 0.08), 0.22, Color(0.0, 0.62, 1.0))
+		_add_box(self, Vector3(0.07, 0.08, 110.0), Vector3(x, 0.10, -44), Color(0.02, 0.55, 1.0), 0.2, Color(0.0, 0.75, 1.0))
 
 	for i in range(ROAD_DASH_COUNT):
 		var z := -92.0 + float(i) * 12.0
@@ -112,35 +129,40 @@ func _create_road() -> void:
 			var dash := Node3D.new()
 			dash.position = Vector3(x, 0.015, z)
 			add_child(dash)
-			_add_box(dash, Vector3(0.13, 0.05, 4.8), Vector3.ZERO, Color(0.98, 0.99, 1.0), 0.48)
+			_add_box(dash, Vector3(0.12, 0.05, 4.8), Vector3.ZERO, Color(0.15, 0.75, 1.0), 0.2, Color(0.0, 0.65, 1.0))
 			road_dashes.append(dash)
+
+	for x in [-8.0, 8.0]:
+		for z in [-70.0, -35.0, 0.0]:
+			_add_box(self, Vector3(0.10, 0.10, 1.2), Vector3(x, 0.10, z), Color(1.0, 0.02, 0.48), 0.2, Color(1.0, 0.0, 0.35))
 
 func _create_scenery() -> void:
 	for i in range(8):
 		var z := -88.0 + float(i) * SCENERY_SPACING
 		for side in [-1.0, 1.0]:
-			var tree := Node3D.new()
-			tree.position = Vector3(side * randf_range(6.5, 10.5), 0.0, z + randf_range(-2.0, 2.0))
-			add_child(tree)
-			_build_tree(tree, Color(0.08, randf_range(0.38, 0.62), 0.16))
-			scenery.append(tree)
+			var block := Node3D.new()
+			var height := randf_range(7.0, 18.0)
+			var width := randf_range(4.5, 7.0)
+			block.position = Vector3(side * randf_range(12.0, 16.0), 0.0, z + randf_range(-2.0, 2.0))
+			add_child(block)
+			_add_box(block, Vector3(width, height, 7.0), Vector3(0, height * 0.5, 0), Color(0.018, 0.018, 0.055), 0.32)
+			_add_box(block, Vector3(width + 0.12, 0.12, 7.12), Vector3(0, height * 0.5, 3.56), Color(0.02, 0.42, 0.72), 0.2, Color(0.0, 0.35, 1.0))
+			_add_box(block, Vector3(0.12, height, 0.12), Vector3(-width * 0.5, height * 0.5, 3.62), Color(0.95, 0.02, 0.42), 0.2, Color(1.0, 0.0, 0.3))
+			_add_box(block, Vector3(0.12, height, 0.12), Vector3(width * 0.5, height * 0.5, 3.62), Color(0.02, 0.55, 1.0), 0.2, Color(0.0, 0.55, 1.0))
+			for row in range(2, int(height / 2.2)):
+				for col in range(2):
+					var wx := -width * 0.28 if col == 0 else width * 0.28
+					_add_box(block, Vector3(0.72, 0.42, 0.08), Vector3(wx, float(row) * 1.65, 3.64), Color(0.02, 0.20, 0.34), 0.18, Color(0.0, 0.18, 0.55))
+			# Rooftop neon billboard gives the skyline a recognizable racing-game look.
+			_add_box(block, Vector3(width * 0.62, 0.72, 0.18), Vector3(0, height + 0.7, 3.62), Color(0.06, 0.01, 0.12), 0.2, Color(0.85, 0.0, 0.5))
+			scenery.append(block)
 
-			var marker := Node3D.new()
-			marker.position = Vector3(side * 5.65, 0.0, z - 5.0)
-			add_child(marker)
-			_add_box(marker, Vector3(0.16, 0.65, 0.18), Vector3(0, 0.32, 0), Color(0.78, 0.82, 0.88), 0.45)
-			_add_box(marker, Vector3(0.48, 0.12, 0.22), Vector3(0, 0.64, 0), Color(1.0, 0.78, 0.18), 0.35)
-			scenery.append(marker)
-
-			# Repeating metal guardrail with support posts.
-			var rail := Node3D.new()
-			rail.position = Vector3(side * 5.55, 0.0, z)
-			add_child(rail)
-			_add_box(rail, Vector3(0.16, 0.16, 13.0), Vector3(0, 0.82, 0), Color(0.66, 0.72, 0.78), 0.32)
-			_add_box(rail, Vector3(0.12, 0.12, 13.0), Vector3(0, 1.08, 0), Color(0.84, 0.88, 0.92), 0.28)
-			for post_z in [-5.0, 0.0, 5.0]:
-				_add_box(rail, Vector3(0.14, 0.9, 0.16), Vector3(0, 0.48, post_z), Color(0.42, 0.48, 0.54), 0.45)
-			scenery.append(rail)
+			var lamp := Node3D.new()
+			lamp.position = Vector3(side * 9.5, 0.0, z - 4.0)
+			add_child(lamp)
+			_add_box(lamp, Vector3(0.12, 4.8, 0.12), Vector3(0, 2.4, 0), Color(0.12, 0.14, 0.22), 0.25)
+			_add_box(lamp, Vector3(0.62, 0.12, 0.22), Vector3(0, 4.85, 0), Color(0.02, 0.65, 1.0), 0.2, Color(0.0, 0.7, 1.0))
+			scenery.append(lamp)
 
 func _build_tree(root: Node3D, leaf_color: Color) -> void:
 	_add_cylinder(root, 0.18, 0.22, 1.35, Vector3(0, 0.68, 0), Color(0.32, 0.16, 0.07), 1.0)
@@ -190,18 +212,29 @@ func _create_camera() -> void:
 	camera.position = Vector3(0, 11.0, 25.0)
 	camera.look_at(Vector3(0, 0.7, -7.0), Vector3.UP)
 	camera.fov = 72.0
-	camera.far = 150.0
+	camera.far = 180.0
 	add_child(camera)
 	camera.current = true
 
 func _create_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+
+	var brand := Label.new()
+	brand.text = "OBURG1752"
+	brand.position = Vector2(18, 16)
+	brand.add_theme_font_size_override("font_size", 30)
+	brand.add_theme_color_override("font_color", Color(0.18, 0.82, 1.0))
+	brand.add_theme_color_override("font_shadow_color", Color(0.0, 0.35, 1.0, 0.95))
+	brand.add_theme_constant_override("shadow_offset_x", 0)
+	brand.add_theme_constant_override("shadow_offset_y", 0)
+	layer.add_child(brand)
+
 	score_label = Label.new()
-	score_label.position = Vector2(18, 18)
-	score_label.add_theme_font_size_override("font_size", 25)
-	score_label.add_theme_color_override("font_color", Color.WHITE)
-	score_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	score_label.position = Vector2(20, 58)
+	score_label.add_theme_font_size_override("font_size", 21)
+	score_label.add_theme_color_override("font_color", Color(0.98, 0.88, 1.0))
+	score_label.add_theme_color_override("font_shadow_color", Color(0.55, 0.0, 0.8, 0.9))
 	score_label.add_theme_constant_override("shadow_offset_x", 2)
 	score_label.add_theme_constant_override("shadow_offset_y", 2)
 	layer.add_child(score_label)
@@ -213,7 +246,11 @@ func _create_ui() -> void:
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	message_label.add_theme_font_size_override("font_size", 30)
-	message_label.add_theme_color_override("font_color", Color.WHITE)
+	message_label.add_theme_color_override("font_color", Color(0.9, 0.82, 1.0))
+	message_label.add_theme_color_override("font_shadow_color", Color(0.8, 0.0, 0.55, 0.95))
+	message_label.add_theme_constant_override("shadow_offset_x", 2)
+	message_label.add_theme_constant_override("shadow_offset_y", 2)
+	message_label.text = "NIGHT CITY"
 	layer.add_child(message_label)
 
 	left_button = _make_control_button(layer, "◀", Vector2(22, -112), Control.PRESET_BOTTOM_LEFT)
@@ -222,13 +259,13 @@ func _create_ui() -> void:
 	right_button.pressed.connect(func(): _change_lane(1))
 
 	var hint := Label.new()
-	hint.text = "TAP LEFT / RIGHT TO STEER"
+	hint.text = "TAP LEFT / RIGHT TO DRIVE"
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint.position = Vector2(0, -155)
 	hint.size = Vector2(0, 28)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 15)
-	hint.add_theme_color_override("font_color", Color.WHITE)
+	hint.add_theme_color_override("font_color", Color(0.25, 0.82, 1.0))
 	layer.add_child(hint)
 
 func _make_control_button(parent: Node, caption: String, offset: Vector2, anchor: int) -> Button:
@@ -238,6 +275,18 @@ func _make_control_button(parent: Node, caption: String, offset: Vector2, anchor
 	button.position = offset
 	button.size = Vector2(100, 88)
 	button.add_theme_font_size_override("font_size", 38)
+	button.add_theme_color_override("font_color", Color(0.25, 0.88, 1.0))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 0.18, 0.68))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.015, 0.025, 0.09, 0.88)
+	normal.border_color = Color(0.0, 0.62, 1.0, 0.95)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(14)
+	button.add_theme_stylebox_override("normal", normal)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.border_color = Color(1.0, 0.05, 0.55, 1.0)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", hover)
 	parent.add_child(button)
 	return button
 
@@ -311,7 +360,7 @@ func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
 			_add_cylinder(root, wheel_radius * 0.58, wheel_radius * 0.58, 0.27, Vector3(x * 1.01, 0.39, z), Color(0.58, 0.63, 0.70), 0.28, Vector3(0, 0, 90))
 			_add_cylinder(root, wheel_radius * 0.19, wheel_radius * 0.19, 0.28, Vector3(x * 1.01, 0.39, z), Color(0.10, 0.12, 0.15), 0.35, Vector3(0, 0, 90))
 
-func _add_box(parent: Node3D, dimensions: Vector3, pos: Vector3, color: Color, roughness: float = 0.72) -> MeshInstance3D:
+func _add_box(parent: Node3D, dimensions: Vector3, pos: Vector3, color: Color, roughness: float = 0.72, emission: Color = Color.BLACK) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = dimensions
@@ -320,7 +369,11 @@ func _add_box(parent: Node3D, dimensions: Vector3, pos: Vector3, color: Color, r
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = roughness
-	material.metallic = 0.12
+	material.metallic = 0.18
+	if emission != Color.BLACK:
+		material.emission_enabled = true
+		material.emission = emission
+		material.emission_energy_multiplier = 1.8
 	item.material_override = material
 	parent.add_child(item)
 	return item
