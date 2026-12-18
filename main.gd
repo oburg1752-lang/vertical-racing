@@ -23,6 +23,8 @@ var gear_label: Label
 var heading_label: Label
 var touch_buttons: Array[Button] = []
 var building_footprints: Array[Rect2] = []
+var wheel_nodes: Array[Node3D] = []
+const WHEEL_RADIUS := 0.36
 
 func _ready() -> void:
 	randomize()
@@ -98,6 +100,12 @@ func _physics_process(delta: float) -> void:
 
 	if car_visual:
 		car_visual.rotation.z = lerpf(car_visual.rotation.z, -steering * 0.055 * speed_factor, minf(delta * 5.0, 1.0))
+	# Rotate all detected wheel pivots according to the actual distance travelled.
+	# Reverse motion naturally reverses the wheel rotation.
+	var wheel_angle := -current_forward * delta / WHEEL_RADIUS
+	for wheel_node in wheel_nodes:
+		if is_instance_valid(wheel_node):
+			wheel_node.rotate_object_local(Vector3.RIGHT, wheel_angle)
 	_update_hud()
 
 func _process(delta: float) -> void:
@@ -295,13 +303,38 @@ func _create_player() -> void:
 			for z in [-1.35, 1.35]:
 				var wheel := _add_cylinder(car_visual, 0.42, 0.42, 0.25, Vector3(x, 0.4, z), Color(0.015, 0.015, 0.018), 0.85)
 				wheel.rotation_degrees = Vector3(0, 0, 90)
+				wheel_nodes.append(wheel)
 	if car_visual:
 		_set_car_render_layer(car_visual)
+		_find_wheel_nodes(car_visual)
 
 func _set_car_render_layer(root: Node) -> void:
 	for node in root.find_children("*", "VisualInstance3D", true, false):
 		var visual := node as VisualInstance3D
 		visual.layers = 2
+
+func _find_wheel_nodes(root: Node3D) -> void:
+	# GLB wheel meshes are usually separate nodes with wheel/tire/rim in their names.
+	# Collect the named wheel nodes, while avoiding duplicate nested wheel pivots.
+	var candidates: Array[Node] = root.find_children("*", "Node3D", true, false)
+	for candidate in candidates:
+		var node_name := candidate.name.to_lower()
+		if not (node_name.contains("wheel") or node_name.contains("tire") or node_name.contains("tyre") or node_name.contains("rim")):
+			continue
+		var has_wheel_ancestor := false
+		var parent_node := candidate.get_parent()
+		while parent_node and parent_node != root:
+			var parent_name := parent_node.name.to_lower()
+			if parent_name.contains("wheel") or parent_name.contains("tire") or parent_name.contains("tyre") or parent_name.contains("rim"):
+				has_wheel_ancestor = true
+				break
+			parent_node = parent_node.get_parent()
+		if not has_wheel_ancestor:
+			var wheel_pivot := candidate as Node3D
+			if wheel_pivot and not wheel_nodes.has(wheel_pivot):
+				wheel_nodes.append(wheel_pivot)
+	if wheel_nodes.is_empty():
+		push_warning("No named wheel nodes found in BMW GLB; wheel rotation is not available for this model.")
 
 func _get_visual_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
