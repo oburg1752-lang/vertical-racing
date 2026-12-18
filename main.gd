@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 			camera.global_transform = car.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.52, -0.55))
 			camera.look_at(camera.global_position - car.global_transform.basis.z * 12.0 + Vector3.UP * 0.05, Vector3.UP)
 		elif camera_mode == 2:
-			var close_pos := car.global_position + car.global_transform.basis.z * 7.6 + Vector3.UP * 3.0
+			var close_pos := car.global_position + car.global_transform.basis.z * 5.0 + Vector3.UP * 2.4
 			camera.global_position = camera.global_position.lerp(close_pos, minf(delta * 5.0, 1.0))
 			camera.look_at(car.global_position + Vector3.UP * 0.95, Vector3.UP)
 		else:
@@ -311,8 +311,8 @@ func _create_cockpit() -> void:
 	var dash_mat := _material(Color(0.025, 0.032, 0.04), 0.34, 0.18)
 	var trim_mat := _material(Color(0.12, 0.14, 0.16), 0.28, 0.62)
 	var screen_mat := _material(Color(0.015, 0.09, 0.12), 0.22, 0.25, Color(0.02, 0.25, 0.38))
-	_add_box(cockpit_root, Vector3(1.55, 0.22, 0.34), Vector3(0, -0.47, -0.88), dash_mat)
-	_add_box(cockpit_root, Vector3(0.62, 0.17, 0.035), Vector3(0, -0.345, -0.73), screen_mat)
+	_add_box(cockpit_root, Vector3(1.55, 0.16, 0.30), Vector3(0, -0.63, -0.82), dash_mat)
+	_add_box(cockpit_root, Vector3(0.62, 0.12, 0.025), Vector3(0, -0.53, -0.72), screen_mat)
 	var wheel := MeshInstance3D.new()
 	var wheel_mesh := TorusMesh.new()
 	wheel_mesh.inner_radius = 0.035
@@ -320,15 +320,14 @@ func _create_cockpit() -> void:
 	wheel_mesh.rings = 32
 	wheel_mesh.ring_segments = 12
 	wheel.mesh = wheel_mesh
-	wheel.position = Vector3(0, -0.22, -0.93)
-	wheel.rotation_degrees.x = 90.0
+	wheel.position = Vector3(0, -0.48, -0.82)
 	wheel.material_override = trim_mat
 	cockpit_root.add_child(wheel)
-	_add_box(cockpit_root, Vector3(0.055, 0.34, 0.055), Vector3(0, -0.22, -0.94), trim_mat)
-	_add_box(cockpit_root, Vector3(0.34, 0.055, 0.055), Vector3(0, -0.22, -0.94), trim_mat)
-	_add_sphere(cockpit_root, Vector3(0, -0.22, -0.94), Vector3(0.13, 0.13, 0.08), Color(0.055, 0.07, 0.085), 0.3)
-	_add_box(cockpit_root, Vector3(0.28, 0.19, 0.025), Vector3(-0.25, 0.02, -0.78), screen_mat)
-	_add_box(cockpit_root, Vector3(0.28, 0.19, 0.025), Vector3(0.25, 0.02, -0.78), screen_mat)
+	_add_box(cockpit_root, Vector3(0.045, 0.25, 0.045), Vector3(0, -0.48, -0.84), trim_mat)
+	_add_box(cockpit_root, Vector3(0.28, 0.045, 0.045), Vector3(0, -0.48, -0.84), trim_mat)
+	_add_sphere(cockpit_root, Vector3(0, -0.48, -0.84), Vector3(0.10, 0.10, 0.06), Color(0.055, 0.07, 0.085), 0.3)
+	_add_box(cockpit_root, Vector3(0.24, 0.14, 0.02), Vector3(-0.24, -0.20, -0.73), screen_mat)
+	_add_box(cockpit_root, Vector3(0.24, 0.14, 0.02), Vector3(0.24, -0.20, -0.73), screen_mat)
 	cockpit_root.visible = false
 
 func _cycle_camera() -> void:
