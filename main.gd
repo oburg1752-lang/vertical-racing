@@ -101,7 +101,7 @@ func _create_road() -> void:
 	_add_box(self, Vector3(18.0, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
 	_add_box(self, Vector3(60.0, 0.2, 110.0), Vector3(0, -0.5, -44), Color(0.20, 0.48, 0.19), 1.0)
 
-	for x in [-9.35, 9.35]:
+	for x in [-8.8, 8.8]:
 		_add_box(self, Vector3(0.62, 0.14, 110.0), Vector3(x, -0.015, -44), Color(0.82, 0.12, 0.10), 0.78)
 		_add_box(self, Vector3(0.20, 0.16, 110.0), Vector3(x, 0.045, -44), Color(1.0, 0.86, 0.18), 0.55)
 		_add_box(self, Vector3(0.12, 0.035, 110.0), Vector3(x * 0.91, 0.04, -44), Color(0.92, 0.94, 0.98), 0.6)
