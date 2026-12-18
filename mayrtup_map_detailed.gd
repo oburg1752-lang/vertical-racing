@@ -5,10 +5,12 @@ extends Node3D
 @export var center_lon := 46.13238
 @export var default_house_height := 5.2
 @export var show_street_names := true
-@export var show_mapped_trees := true
+@export var show_mapped_trees := false
 
 var road_st: SurfaceTool
 var house_sts: Array[SurfaceTool] = []
+var area_sts: Array[SurfaceTool] = []
+var area_mats: Array[StandardMaterial3D] = []
 var roof_st: SurfaceTool
 var road_mat: StandardMaterial3D
 var ground_mat: StandardMaterial3D
@@ -38,6 +40,7 @@ func _materials() -> void:
     water_mat = _mat(Color(0.12,0.31,0.40), 0.25)
     park_mat = _mat(Color(0.29,0.40,0.24), 1.0)
     roof_mat = _mat(Color(0.34,0.19,0.13), 0.95)
+    area_mats = [grass_mat, wood_mat, water_mat, park_mat]
     for c in [Color(0.72,0.67,0.57),Color(0.78,0.74,0.66),Color(0.63,0.61,0.54),Color(0.82,0.78,0.69),Color(0.68,0.63,0.55)]:
         house_mats.append(_mat(c, 0.92))
 
@@ -84,6 +87,12 @@ func _load_map() -> void:
         house_sts.append(house_st)
     roof_st = SurfaceTool.new()
     roof_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    area_sts.clear()
+    for _i in range(area_mats.size()):
+        var area_st := SurfaceTool.new()
+        area_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+        area_sts.append(area_st)
+    var named_streets: Dictionary = {}
     var nr := 0
     var nb := 0
     var na := 0
@@ -98,8 +107,10 @@ func _load_map() -> void:
         if tags.has("highway") and typ == "LineString":
             _road(coords,tags)
             nr += 1
-            if show_street_names and tags.has("name"):
-                _street_label(coords,str(tags["name"]))
+            var street_name := str(tags.get("name", "")).strip_edges()
+            if show_street_names and not street_name.is_empty() and not named_streets.has(street_name):
+                named_streets[street_name] = true
+                _street_label(coords, street_name)
         elif tags.has("building") and typ == "Polygon" and not coords.is_empty():
             _building(coords[0],tags)
             nb += 1
@@ -110,7 +121,7 @@ func _load_map() -> void:
             _tree(coords)
             nt += 1
         # Yield periodically so the game can render while the village is being built.
-        if feature_index % 150 == 0:
+        if feature_index % 40 == 0:
             await get_tree().process_frame
     var rm := road_st.commit()
     if rm != null:
@@ -127,6 +138,14 @@ func _load_map() -> void:
             house_batch.mesh = house_mesh
             house_batch.material_override = house_mats[i]
             add_child(house_batch)
+    for i in range(area_sts.size()):
+        var area_mesh := area_sts[i].commit()
+        if area_mesh != null:
+            var area_batch := MeshInstance3D.new()
+            area_batch.name = "Batched land areas %d" % i
+            area_batch.mesh = area_mesh
+            area_batch.material_override = area_mats[i]
+            add_child(area_batch)
     var roof_mesh := roof_st.commit()
     if roof_mesh != null:
         var roof_batch := MeshInstance3D.new()
@@ -168,39 +187,39 @@ func _tri(a: Vector3,b: Vector3,c: Vector3) -> void:
     road_st.set_normal(Vector3.UP); road_st.add_vertex(b)
     road_st.set_normal(Vector3.UP); road_st.add_vertex(c)
 
-func _polygon_mesh(ring: Array,y: float,material: Material,node_name: String) -> void:
+func _area(rings: Array,tags: Dictionary) -> void:
+    if rings.is_empty():
+        return
+    var ring: Array = rings[0]
     var poly := PackedVector2Array()
     for p in ring:
         var v := _local(_coord_lon(p),_coord_lat(p))
         poly.append(Vector2(v.x,v.z))
-    if poly.size()>2 and poly[0].distance_to(poly[-1])<0.1: poly.remove_at(poly.size()-1)
-    if poly.size()<3: return
-    var tris := Geometry2D.triangulate_polygon(poly)
-    if tris.is_empty(): return
-    var verts := PackedVector3Array()
-    var norms := PackedVector3Array()
-    var inds := PackedInt32Array()
-    for idx in tris:
-        var v: Vector2 = poly[idx]
-        verts.append(Vector3(v.x,y,v.y)); norms.append(Vector3.UP); inds.append(inds.size())
-    var arr := []; arr.resize(Mesh.ARRAY_MAX)
-    arr[Mesh.ARRAY_VERTEX]=verts; arr[Mesh.ARRAY_NORMAL]=norms; arr[Mesh.ARRAY_INDEX]=inds
-    var mesh := ArrayMesh.new()
-    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
-    var node := MeshInstance3D.new()
-    node.name=node_name; node.mesh=mesh; node.material_override=material
-    add_child(node)
-
-func _area(rings: Array,tags: Dictionary) -> void:
-    if rings.is_empty(): return
+    if poly.size()>2 and poly[0].distance_to(poly[poly.size()-1])<0.1:
+        poly.remove_at(poly.size()-1)
+    if poly.size()<3:
+        return
     var natural := str(tags.get("natural",""))
     var land := str(tags.get("landuse",""))
     var leisure := str(tags.get("leisure",""))
-    var material := grass_mat
-    if natural=="water" or land in ["reservoir","basin"]: material=water_mat
-    elif natural in ["wood","scrub"] or land=="forest": material=wood_mat
-    elif leisure in ["park","garden","playground"] or land in ["grass","meadow","village_green","allotments"]: material=park_mat
-    _polygon_mesh(rings[0],0.012,material,"OSM green/water area")
+    var material_index := 0
+    if natural=="water" or land in ["reservoir","basin"]:
+        material_index = 2
+    elif natural in ["wood","scrub"] or land=="forest":
+        material_index = 1
+    elif leisure in ["park","garden","playground"] or land in ["grass","meadow","village_green","allotments"]:
+        material_index = 3
+    var tris := Geometry2D.triangulate_polygon(poly)
+    if tris.is_empty():
+        return
+    var area_st := area_sts[material_index]
+    for i in range(0, tris.size(), 3):
+        var a: Vector2 = poly[tris[i]]
+        var b: Vector2 = poly[tris[i+1]]
+        var c: Vector2 = poly[tris[i+2]]
+        area_st.set_normal(Vector3.UP); area_st.add_vertex(Vector3(a.x,0.012,a.y))
+        area_st.set_normal(Vector3.UP); area_st.add_vertex(Vector3(b.x,0.012,b.y))
+        area_st.set_normal(Vector3.UP); area_st.add_vertex(Vector3(c.x,0.012,c.y))
 
 func _building(ring: Array,tags: Dictionary) -> void:
     if ring.size()<4:
