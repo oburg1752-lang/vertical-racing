@@ -109,12 +109,12 @@ func _road_width(tags: Dictionary) -> float:
     var w := str(tags.get("width","")).replace("m","").strip_edges()
     if w.is_valid_float(): return clampf(w.to_float(),2.4,12.0)
     match str(tags.get("highway","")):
-        "primary","trunk","secondary": return 7.0
-        "tertiary": return 6.0
-        "residential","unclassified": return 5.0
-        "service","living_street": return 3.7
+        "primary","trunk","secondary": return 8.0
+        "tertiary": return 6.5
+        "residential","unclassified": return 5.8
+        "service","living_street": return 4.0
         "track": return 3.0
-        "footway","path","pedestrian": return 1.4
+        "footway","path","pedestrian": return 1.6
         _: return 3.2
 
 func _road(coords: Array,tags: Dictionary) -> void:
