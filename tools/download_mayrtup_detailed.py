@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Detailed OpenStreetMap extract for the full Mayrtup village."""
+# Includes building ways, addressable features, and outer footprints of mapped relations.
 import json, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
