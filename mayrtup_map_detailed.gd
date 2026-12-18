@@ -1,0 +1,226 @@
+extends Node3D
+## Detailed village map builder. Attach to a Node3D in a Godot test scene.
+@export_file("*.geojson") var geojson_path := "res://assets/maps/mayrtup.geojson"
+@export var center_lat := 43.20411
+@export var center_lon := 46.13238
+@export var default_house_height := 5.2
+@export var show_street_names := true
+@export var show_mapped_trees := true
+
+var road_st: SurfaceTool
+var road_mat: StandardMaterial3D
+var ground_mat: StandardMaterial3D
+var house_mats: Array[StandardMaterial3D] = []
+var grass_mat: StandardMaterial3D
+var wood_mat: StandardMaterial3D
+var water_mat: StandardMaterial3D
+var park_mat: StandardMaterial3D
+
+func _ready() -> void:
+    _materials()
+    _ground()
+    _load_map()
+
+func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_color = c
+    m.roughness = rough
+    return m
+
+func _materials() -> void:
+    road_mat = _mat(Color(0.105,0.108,0.11), 0.98)
+    ground_mat = _mat(Color(0.31,0.34,0.25), 1.0)
+    grass_mat = _mat(Color(0.35,0.43,0.26), 1.0)
+    wood_mat = _mat(Color(0.17,0.29,0.15), 1.0)
+    water_mat = _mat(Color(0.12,0.31,0.40), 0.25)
+    park_mat = _mat(Color(0.29,0.40,0.24), 1.0)
+    for c in [Color(0.72,0.67,0.57),Color(0.78,0.74,0.66),Color(0.63,0.61,0.54),Color(0.82,0.78,0.69),Color(0.68,0.63,0.55)]:
+        house_mats.append(_mat(c, 0.92))
+
+func _ground() -> void:
+    var g := MeshInstance3D.new()
+    g.name = "Mayrtup ground"
+    var p := PlaneMesh.new()
+    p.size = Vector2(5600,5600)
+    g.mesh = p
+    g.position.y = -0.2
+    g.material_override = ground_mat
+    add_child(g)
+
+func _local(lon: float, lat: float) -> Vector3:
+    var x := (lon-center_lon)*111320.0*cos(deg_to_rad(center_lat))
+    var z := -(lat-center_lat)*110540.0
+    return Vector3(x,0.025,z)
+
+func _load_map() -> void:
+    if not FileAccess.file_exists(geojson_path):
+        push_warning("Download map first: python tools/download_mayrtup_map.py")
+        return
+    var f := FileAccess.open(geojson_path,FileAccess.READ)
+    var data = JSON.parse_string(f.get_as_text())
+    if typeof(data) != TYPE_DICTIONARY:
+        push_error("Invalid Mayrtup GeoJSON")
+        return
+    road_st = SurfaceTool.new()
+    road_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var nr := 0
+    var nb := 0
+    var na := 0
+    var nt := 0
+    for feature in data.get("features",[]):
+        var geom: Dictionary = feature.get("geometry",{})
+        var tags: Dictionary = feature.get("properties",{})
+        var typ := str(geom.get("type",""))
+        var coords = geom.get("coordinates",[])
+        if tags.has("highway") and typ == "LineString":
+            _road(coords,tags)
+            nr += 1
+            if show_street_names and tags.has("name"):
+                _street_label(coords,str(tags["name"]))
+        elif tags.has("building") and typ == "Polygon" and not coords.is_empty():
+            _building(coords[0],tags)
+            nb += 1
+        elif typ == "Polygon":
+            _area(coords,tags)
+            na += 1
+        elif typ == "Point" and show_mapped_trees and str(tags.get("natural","")) == "tree":
+            _tree(coords)
+            nt += 1
+    var rm := road_st.commit()
+    if rm != null:
+        var roads := MeshInstance3D.new()
+        roads.name = "Actual Mayrtup road network"
+        roads.mesh = rm
+        roads.material_override = road_mat
+        add_child(roads)
+    print("Mayrtup: ",nr," road ways, ",nb," building footprints, ",na," areas, ",nt," mapped trees")
+
+func _road_width(tags: Dictionary) -> float:
+    var w := str(tags.get("width","")).replace("m","").strip_edges()
+    if w.is_valid_float(): return clampf(w.to_float(),2.4,12.0)
+    match str(tags.get("highway","")):
+        "primary","trunk","secondary": return 7.0
+        "tertiary": return 6.0
+        "residential","unclassified": return 5.0
+        "service","living_street": return 3.7
+        "track": return 3.0
+        "footway","path","pedestrian": return 1.4
+        _: return 3.2
+
+func _road(coords: Array,tags: Dictionary) -> void:
+    if coords.size()<2: return
+    var half := _road_width(tags)*0.5
+    for i in range(coords.size()-1):
+        var da: Dictionary = coords[i]
+        var db: Dictionary = coords[i+1]
+        var a := _local(float(da.lon),float(da.lat))
+        var b := _local(float(db.lon),float(db.lat))
+        var d := Vector2(b.x-a.x,b.z-a.z)
+        if d.length_squared()<0.01: continue
+        d=d.normalized()
+        var side := Vector3(-d.y,0,d.x)*half
+        _tri(a+side,a-side,b+side)
+        _tri(b+side,a-side,b-side)
+
+func _tri(a: Vector3,b: Vector3,c: Vector3) -> void:
+    road_st.set_normal(Vector3.UP); road_st.add_vertex(a)
+    road_st.set_normal(Vector3.UP); road_st.add_vertex(b)
+    road_st.set_normal(Vector3.UP); road_st.add_vertex(c)
+
+func _polygon_mesh(ring: Array,y: float,material: Material,node_name: String) -> void:
+    var poly := PackedVector2Array()
+    for p in ring:
+        var v := _local(float(p.lon),float(p.lat))
+        poly.append(Vector2(v.x,v.z))
+    if poly.size()>2 and poly[0].distance_to(poly[-1])<0.1: poly.remove_at(poly.size()-1)
+    if poly.size()<3: return
+    var tris := Geometry2D.triangulate_polygon(poly)
+    if tris.is_empty(): return
+    var verts := PackedVector3Array()
+    var norms := PackedVector3Array()
+    var inds := PackedInt32Array()
+    for idx in tris:
+        var v: Vector2 = poly[idx]
+        verts.append(Vector3(v.x,y,v.y)); norms.append(Vector3.UP); inds.append(inds.size())
+    var arr := []; arr.resize(Mesh.ARRAY_MAX)
+    arr[Mesh.ARRAY_VERTEX]=verts; arr[Mesh.ARRAY_NORMAL]=norms; arr[Mesh.ARRAY_INDEX]=inds
+    var mesh := ArrayMesh.new()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+    var node := MeshInstance3D.new()
+    node.name=node_name; node.mesh=mesh; node.material_override=material
+    add_child(node)
+
+func _area(rings: Array,tags: Dictionary) -> void:
+    if rings.is_empty(): return
+    var natural := str(tags.get("natural",""))
+    var land := str(tags.get("landuse",""))
+    var leisure := str(tags.get("leisure",""))
+    var material := grass_mat
+    if natural=="water" or land in ["reservoir","basin"]: material=water_mat
+    elif natural in ["wood","scrub"] or land=="forest": material=wood_mat
+    elif leisure in ["park","garden","playground"] or land in ["grass","meadow","village_green","allotments"]: material=park_mat
+    _polygon_mesh(rings[0],0.012,material,"OSM green/water area")
+
+func _building(ring: Array,tags: Dictionary) -> void:
+    if ring.size()<4: return
+    var poly := PackedVector2Array()
+    for p in ring:
+        var v := _local(float(p.lon),float(p.lat))
+        poly.append(Vector2(v.x,v.z))
+    if poly.size()>2 and poly[0].distance_to(poly[-1])<0.1: poly.remove_at(poly.size()-1)
+    if poly.size()<3: return
+    var h := _height(tags)
+    var roof := Geometry2D.triangulate_polygon(poly)
+    if roof.is_empty(): return
+    var verts := PackedVector3Array()
+    var norms := PackedVector3Array()
+    var inds := PackedInt32Array()
+    for idx in roof:
+        var v: Vector2=poly[idx]
+        verts.append(Vector3(v.x,h+0.06,v.y)); norms.append(Vector3.UP); inds.append(inds.size())
+    for i in range(poly.size()):
+        var a: Vector2=poly[i]
+        var b: Vector2=poly[(i+1)%poly.size()]
+        var base:=verts.size()
+        verts.append(Vector3(a.x,0,a.y)); verts.append(Vector3(b.x,0,b.y))
+        verts.append(Vector3(b.x,h,b.y)); verts.append(Vector3(a.x,h,a.y))
+        var n:=Vector2(b.y-a.y,a.x-b.x).normalized()
+        for j in range(4): norms.append(Vector3(n.x,0,n.y))
+        inds.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
+    var arr:=[]; arr.resize(Mesh.ARRAY_MAX)
+    arr[Mesh.ARRAY_VERTEX]=verts; arr[Mesh.ARRAY_NORMAL]=norms; arr[Mesh.ARRAY_INDEX]=inds
+    var mesh:=ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+    var node:=MeshInstance3D.new()
+    node.name="OSM building "+str(tags.get("osm_id",""))
+    node.mesh=mesh
+    node.material_override=house_mats[int(tags.get("osm_id",0))%house_mats.size()]
+    add_child(node)
+
+func _height(tags: Dictionary) -> float:
+    var h:=str(tags.get("height","")).replace("m","").strip_edges()
+    if h.is_valid_float(): return clampf(h.to_float(),2.8,18.0)
+    var levels:=str(tags.get("building:levels","")).to_float()
+    if levels>0: return clampf(levels*2.9,2.8,18.0)
+    return default_house_height if str(tags.get("building","")) in ["house","detached","residential","farm","garage"] else default_house_height+1.0
+
+func _tree(coords: Array) -> void:
+    if coords.size()<2: return
+    var p:=_local(float(coords[0]),float(coords[1]))
+    var trunk:=MeshInstance3D.new()
+    var tm:=CylinderMesh.new(); tm.top_radius=0.12; tm.bottom_radius=0.20; tm.height=2.4
+    trunk.mesh=tm; trunk.position=p+Vector3(0,1.2,0); trunk.material_override=_mat(Color(0.28,0.18,0.10))
+    add_child(trunk)
+    var crown:=MeshInstance3D.new()
+    var sm:=SphereMesh.new(); sm.radius=1.8; sm.height=3.8
+    crown.mesh=sm; crown.position=p+Vector3(0,3.1,0); crown.material_override=wood_mat
+    add_child(crown)
+
+func _street_label(coords: Array,street: String) -> void:
+    if coords.size()<2 or street.strip_edges().is_empty(): return
+    var p: Dictionary=coords[int(coords.size()/2)]
+    var pos:=_local(float(p.lon),float(p.lat))
+    var label:=Label3D.new()
+    label.text=street; label.font_size=28; label.pixel_size=0.012
+    label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+    label.position=pos+Vector3(0,4.5,0)
+    add_child(label)
