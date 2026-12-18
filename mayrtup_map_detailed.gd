@@ -41,7 +41,7 @@ func _ground() -> void:
     var g := MeshInstance3D.new()
     g.name = "Mayrtup ground"
     var p := PlaneMesh.new()
-    p.size = Vector2(5600,5600)
+    p.size = Vector2(9000,9000)
     g.mesh = p
     g.position.y = -0.2
     g.material_override = ground_mat
