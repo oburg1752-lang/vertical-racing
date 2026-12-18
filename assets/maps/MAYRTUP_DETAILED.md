@@ -1,12 +1,12 @@
 # OBURG1752 — detailed Mayrtup map
 
-This map is based on OpenStreetMap geometry for the full village, not on a made-up circular city track.
+This focused game map is based on OpenStreetMap geometry in a 1 km radius around the user-provided point on A.A. Davletmurzaeva Street, Mayrtup. It is not a made-up circular city track.
 
 ## Geographic coverage
-- Center: 43.20411 N, 46.13238 E.
-- Expanded extraction bounds: 43.1740, 46.0910, 43.2340, 46.1740 (south, west, north, east), approximately 6.7 × 6.7 km. This includes the village and nearby connecting roads; it is a data-download rectangle, not an administrative border.
-- OSM locality feature: way 198585178.
-- A map-data summary reports about 859 mapped building structures, 149 km of mapped roads/streets and 89 registered street names for Mayrtup. These counts depend on the source extent and data snapshot; they are not a guarantee of complete real-world coverage.
+- Focus center: 43.194565 N, 46.139272 E (user-provided point).
+- Target radius: 1,000 m. Overpass uses a bounding rectangle around this center; the rectangle is a data-download extent, not an administrative border.
+- Map origin in Godot is the focus center, so the street area appears at the correct local coordinates.
+- Buildings, roads, land parcels and fields are included where OpenStreetMap has mapped geometry. Coverage is not guaranteed to include every real-world house, yard or field boundary.
 
 ## Download and build
 Run from the repository root:
