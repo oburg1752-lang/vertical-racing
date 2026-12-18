@@ -1,6 +1,6 @@
 extends Node3D
 
-const LANES := [-4.2, -1.4, 1.4, 4.2]
+const LANES := [-6.0, -2.0, 2.0, 6.0]
 const PLAYER_Z := 3.0
 const ROAD_WRAP_Z := -96.0
 const ROAD_DASH_COUNT := 9
@@ -98,17 +98,17 @@ func _setup_world() -> void:
 	add_child(sun)
 
 func _create_road() -> void:
-	_add_box(self, Vector3(13.2, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
+	_add_box(self, Vector3(18.0, 0.3, 110.0), Vector3(0, -0.2, -44), Color(0.105, 0.115, 0.14), 0.92)
 	_add_box(self, Vector3(60.0, 0.2, 110.0), Vector3(0, -0.5, -44), Color(0.20, 0.48, 0.19), 1.0)
 
-	for x in [-6.9, 6.9]:
+	for x in [-9.35, 9.35]:
 		_add_box(self, Vector3(0.62, 0.14, 110.0), Vector3(x, -0.015, -44), Color(0.82, 0.12, 0.10), 0.78)
 		_add_box(self, Vector3(0.20, 0.16, 110.0), Vector3(x, 0.045, -44), Color(1.0, 0.86, 0.18), 0.55)
 		_add_box(self, Vector3(0.12, 0.035, 110.0), Vector3(x * 0.91, 0.04, -44), Color(0.92, 0.94, 0.98), 0.6)
 
 	for i in range(ROAD_DASH_COUNT):
 		var z := -92.0 + float(i) * 12.0
-		for x in [-1.2, 1.2]:
+		for x in [-4.0, 0.0, 4.0]:
 			var dash := Node3D.new()
 			dash.position = Vector3(x, 0.015, z)
 			add_child(dash)
@@ -156,27 +156,40 @@ func _create_player() -> void:
 	if bmw_scene:
 		var bmw_model := bmw_scene.instantiate() as Node3D
 		if bmw_model:
-			bmw_model.scale = Vector3.ONE * 0.55 # Оставляем BMW крупной, уменьшаем совсем немного относительно прежнего размера.
-			bmw_model.rotation_degrees.y = 180.0 # Разворачиваем BMW задней частью к камере.
-			# Дополнительные яркие задние фонари со стороны камеры.
-			for x in [-1.12, 1.12]:
-				var tail_light := _add_box(player, Vector3(0.82, 0.20, 0.10), Vector3(x, 1.12, 2.02), Color(1.0, 0.015, 0.01), 0.22)
-				var light_material := tail_light.material_override as StandardMaterial3D
-				light_material.emission_enabled = true
-				light_material.emission = Color(1.0, 0.0, 0.0)
-				light_material.emission_energy_multiplier = 2.2
+			bmw_model.rotation_degrees.y = 180.0
 			player.add_child(bmw_model)
+			# Подгоняем импортированную BMW под тот же физический размер, что и трафик.
+			var model_bounds := _get_visual_bounds(bmw_model)
+			var horizontal_size := maxf(model_bounds.size.x, model_bounds.size.z)
+			if horizontal_size > 0.001:
+				bmw_model.scale = Vector3.ONE * (3.4 / horizontal_size)
+			else:
+				bmw_model.scale = Vector3.ONE * 0.35
 		else:
 			_build_car(player, Color(0.02, 0.34, 1.0), true)
 	else:
 		push_warning("BMW model could not be loaded; using fallback car.")
 		_build_car(player, Color(0.02, 0.34, 1.0), true)
 
+func _get_visual_bounds(root: Node3D) -> AABB:
+	var combined := AABB()
+	var has_bounds := false
+	for node in root.find_children("*", "VisualInstance3D", true, false):
+		var visual := node as VisualInstance3D
+		var relative_transform := root.global_transform.affine_inverse() * visual.global_transform
+		var visual_bounds := relative_transform * visual.get_aabb()
+		if not has_bounds:
+			combined = visual_bounds
+			has_bounds = true
+		else:
+			combined = combined.merge(visual_bounds)
+	return combined
+
 func _create_camera() -> void:
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 9.2, 21.5)
-	camera.look_at(Vector3(0, 0.7, -5.0), Vector3.UP)
-	camera.fov = 70.0
+	camera.position = Vector3(0, 11.0, 25.0)
+	camera.look_at(Vector3(0, 0.7, -7.0), Vector3.UP)
+	camera.fov = 72.0
 	camera.far = 150.0
 	add_child(camera)
 	camera.current = true
@@ -234,7 +247,7 @@ func _change_lane(direction: int) -> void:
 
 func _spawn_obstacle() -> void:
 	var obstacle := Node3D.new()
-	obstacle.position = Vector3(LANES[randi_range(0, LANES.size() - 1)], 0.0, -34.0)
+	obstacle.position = Vector3(LANES[randi_range(0, LANES.size() - 1)], 0.0, -24.0)
 	add_child(obstacle)
 	var traffic_colors: Array[Color] = [
 		Color(0.92, 0.12, 0.08), Color(0.95, 0.68, 0.08),
@@ -242,7 +255,7 @@ func _spawn_obstacle() -> void:
 		Color(0.10, 0.12, 0.16), Color(0.12, 0.62, 0.34)
 	]
 	_build_car(obstacle, traffic_colors[randi_range(0, traffic_colors.size() - 1)], false)
-	obstacle.scale = Vector3.ONE * 0.90 # Увеличиваем встречные автомобили до сопоставимого с BMW видимого размера.
+	obstacle.scale = Vector3.ONE * 1.0 # Одинаковый базовый масштаб с нормализованной BMW.
 	obstacles.append(obstacle)
 
 func _build_car(root: Node3D, paint: Color, is_player: bool) -> void:
