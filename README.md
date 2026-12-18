@@ -1,8 +1,9 @@
-# VERTICAL RACING
+# OBURG1752 RACING
 
-A portrait 3D mobile racing prototype for Android, built with Godot 4.
+A 3D mobile racing game prototype for Android, built with Godot 4. The current visual direction is a neon night city with cyan and magenta lighting, glowing road markings, and a dark futuristic skyline.
 
 ## Current prototype
+- OBURG1752 RACING branding and neon night-city atmosphere
 - 3D road, player car, camera and lighting
 - Three lanes with touch buttons
 - Traffic obstacles, collision and score
