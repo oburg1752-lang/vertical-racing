@@ -45,6 +45,8 @@ def main():
  way({VILLAGE_WAY});
  way["highway"]({box});
  way["building"]({box});
+ relation["building"]({box});
+ node["building"]({box});
  way["landuse"]({box});
  way["natural"]({box});
  way["waterway"]({box});
@@ -62,6 +64,13 @@ def main():
  way["office"]({box});
  way["craft"]({box});
  way["sport"]({box});
+ relation["amenity"]({box});
+ relation["landuse"]({box});
+ relation["leisure"]({box});
+ relation["natural"]({box});
+ relation["healthcare"]({box});
+ relation["shop"]({box});
+ relation["tourism"]({box});
  node["natural"="tree"]({box});
  node["amenity"]({box});
  node["shop"]({box});
@@ -103,22 +112,32 @@ out body geom;"""
     area_tags = ("building", "landuse", "natural", "leisure", "amenity", "shop", "tourism", "man_made", "public_transport", "railway", "historic", "healthcare", "emergency", "office", "craft", "sport")
     for el in osm.get("elements", []):
         typ, ident, tags = el.get("type"), el.get("id"), el.get("tags", {})
-        if typ not in ("way", "node") or (typ, ident) in seen:
+        if (typ, ident) in seen:
             continue
         seen.add((typ, ident))
+        props = {"osm_type": typ, "osm_id": ident, **tags}
         if typ == "node":
             if "lat" not in el or "lon" not in el: continue
             geom = {"type": "Point", "coordinates": [el["lon"], el["lat"]]}
-        else:
+            features.append({"type": "Feature", "id": f"osm-{typ}-{ident}", "properties": props, "geometry": geom})
+        elif typ == "way":
             pts = el.get("geometry", [])
             xy = [[p["lon"], p["lat"]] for p in pts if "lon" in p and "lat" in p]
             if len(xy) < 2: continue
             closed = len(xy) >= 4 and xy[0] == xy[-1]
             is_area = closed and any(k in tags for k in area_tags)
             geom = {"type": "Polygon", "coordinates": [xy]} if is_area else {"type": "LineString", "coordinates": xy}
-        features.append({"type": "Feature", "id": f"osm-{typ}-{ident}",
-                         "properties": {"osm_type": typ, "osm_id": ident, **tags},
-                         "geometry": geom})
+            features.append({"type": "Feature", "id": f"osm-{typ}-{ident}", "properties": props, "geometry": geom})
+        elif typ == "relation" and any(k in tags for k in area_tags):
+            # Keep each outer member footprint as its own polygon. This preserves
+            # building outlines from OSM multipolygon relations without guessing shapes.
+            for mi, member in enumerate(el.get("members", [])):
+                if member.get("type") != "way" or member.get("role", "outer") not in ("", "outer"):
+                    continue
+                xy = [[p["lon"], p["lat"]] for p in member.get("geometry", []) if "lon" in p and "lat" in p]
+                if len(xy) >= 4:
+                    if xy[0] != xy[-1]: xy.append(xy[0])
+                    features.append({"type": "Feature", "id": f"osm-relation-{ident}-outer-{mi}", "properties": props, "geometry": {"type": "Polygon", "coordinates": [xy]}})
         cat = next((k for k in ("highway","building","landuse","natural","waterway","leisure","amenity","shop","tourism","barrier","man_made","public_transport","railway","historic","healthcare","emergency","office","craft","sport","place") if k in tags), "other")
         counts[cat] = counts.get(cat, 0) + 1
     geo = {"type":"FeatureCollection","name":"OBURG1752 — Майртуп",
