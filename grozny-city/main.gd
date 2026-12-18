@@ -394,59 +394,66 @@ func _add_car_box(parent: Node3D, part_name: String, dimensions: Vector3, at: Ve
 func _physics_process(_delta: float) -> void:
     if player_car == null:
         return
-    var steer := Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+    var left_input := maxf(Input.get_action_strength("steer_left"), 1.0 if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) else 0.0)
+    var right_input := maxf(Input.get_action_strength("steer_right"), 1.0 if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) else 0.0)
+    var steer := left_input - right_input
     var speed := player_car.linear_velocity.length()
     var steering_limit := lerpf(0.48, 0.18, clampf(speed / 28.0, 0.0, 1.0))
     player_car.steering = move_toward(player_car.steering, steer * steering_limit, _delta * 2.8)
     # VehicleBody3D moves forward along its local -Z axis: positive force is forward.
-    player_car.engine_force = Input.get_action_strength("accelerate") * 900.0
-    player_car.brake = Input.get_action_strength("brake") * 90.0
+    var gas_input := maxf(Input.get_action_strength("accelerate"), 1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0)
+    var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_SPACE) else 0.0)
+    player_car.engine_force = gas_input * 900.0
+    player_car.brake = brake_input * 90.0
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
+
     var panel := PanelContainer.new()
     panel.anchor_left = 0.02
     panel.anchor_top = 0.025
     panel.anchor_right = 0.62
     panel.anchor_bottom = 0.12
     layer.add_child(panel)
+    status_label = Label.new()
+    status_label.text = "GROZNY CITY • запуск…"
+    panel.add_child(status_label)
+
     var restart_button := Button.new()
-    restart_button.text = "↻ НАЧАТЬ ЗАНОВО"
-    restart_button.anchor_left = 0.70
+    restart_button.text = "↻ ЗАНОВО"
+    restart_button.anchor_left = 0.82
     restart_button.anchor_top = 0.025
     restart_button.anchor_right = 0.98
     restart_button.anchor_bottom = 0.12
     restart_button.pressed.connect(_respawn_vehicle)
     layer.add_child(restart_button)
-    status_label = Label.new()
-    status_label.text = "GROZNY CITY • запуск…"
-    panel.add_child(status_label)
 
-    var controls := HBoxContainer.new()
-    controls.anchor_left = 0.035
-    controls.anchor_top = 0.78
-    controls.anchor_right = 0.965
-    controls.anchor_bottom = 0.98
-    controls.add_theme_constant_override("separation", 14)
-    layer.add_child(controls)
-    _add_hold_button(controls, "◀", "steer_left")
-    _add_hold_button(controls, "▶", "steer_right")
-    _add_hold_button(controls, "ГАЗ", "accelerate")
-    _add_hold_button(controls, "ТОРМОЗ", "brake")
+    # Racing-game layout: steering on the lower left, pedals on the lower right.
+    _add_hold_button(layer, "◀", "steer_left", 0.025, 0.79, 0.135, 0.97)
+    _add_hold_button(layer, "▶", "steer_right", 0.145, 0.79, 0.255, 0.97)
+    _add_hold_button(layer, "ТОРМОЗ", "brake", 0.715, 0.81, 0.835, 0.97)
+    _add_hold_button(layer, "ГАЗ", "accelerate", 0.85, 0.76, 0.98, 0.97)
 
-func _add_hold_button(parent: Control, caption: String, action: String) -> void:
+func _add_hold_button(parent: Control, caption: String, action: String, left: float, top: float, right: float, bottom: float) -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(100, 82)
-    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    parent.add_child(button)
+    button.anchor_left = left
+    button.anchor_top = top
+    button.anchor_right = right
+    button.anchor_bottom = bottom
+    button.offset_left = 0.0
+    button.offset_top = 0.0
+    button.offset_right = 0.0
+    button.offset_bottom = 0.0
+    button.add_theme_font_size_override("font_size", 22)
     button.button_down.connect(func(): Input.action_press(action))
     button.button_up.connect(func(): Input.action_release(action))
     button.mouse_exited.connect(func():
         if Input.is_action_pressed(action):
             Input.action_release(action)
     )
+    parent.add_child(button)
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
