@@ -3,13 +3,14 @@ extends Node3D
 ## Building volumes follow the actual OSM footprint polygon instead of rectangular placeholders.
 
 const CENTER := Vector2(45.69394, 43.31770) # longitude, latitude
-const RADIUS_M := 2000.0
+const MAP_HALF_SIZE_M := 1000.0 # 2 km x 2 km square centered on Heart of Chechnya
 const OVERPASS := "https://overpass-api.de/api/interpreter"
 const DEG_LAT := 111320.0
 
 var map_root: Node3D
 var status_label: Label
 var player_car: VehicleBody3D
+var fallback_ground: MeshInstance3D
 
 func _ready() -> void:
     _setup_environment()
@@ -46,7 +47,7 @@ func _make_fallback_city() -> void:
     ground_body.name = "Fallback_Ground"
     var ground_shape := CollisionShape3D.new()
     var ground_box := BoxShape3D.new()
-    ground_box.size = Vector3(700.0, 0.5, 700.0)
+    ground_box.size = Vector3(2000.0, 0.5, 2000.0)
     ground_shape.shape = ground_box
     ground_shape.position.y = -0.3
     ground_body.add_child(ground_shape)
@@ -54,12 +55,13 @@ func _make_fallback_city() -> void:
 
     var ground := MeshInstance3D.new()
     var ground_mesh := BoxMesh.new()
-    ground_mesh.size = Vector3(700.0, 0.5, 700.0)
+    ground_mesh.size = Vector3(2000.0, 0.5, 2000.0)
     ground.mesh = ground_mesh
     ground.position.y = -0.3
     var ground_mat := StandardMaterial3D.new()
     ground_mat.albedo_color = Color(0.24, 0.32, 0.22)
     ground.material_override = ground_mat
+    fallback_ground = ground
     map_root.add_child(ground)
 
     _add_fallback_box("Fallback_Road_NS", Vector3(13.0, 0.08, 700.0), Vector3(8.0, 0.0, 0.0), Color(0.10, 0.11, 0.12))
@@ -132,17 +134,18 @@ func _add_fallback_box(object_name: String, dimensions: Vector3, at: Vector3, co
     map_root.add_child(mesh_instance)
 
 func _load_city_data() -> void:
-    status_label.text = "Загрузка дорог и контуров зданий…"
+    status_label.text = "Загрузка реальной карты Грозного (2×2 км)…"
     var http := HTTPRequest.new()
     http.timeout = 90.0
     add_child(http)
     http.request_completed.connect(_on_osm_loaded)
-    var south := CENTER.y - RADIUS_M / DEG_LAT
-    var north := CENTER.y + RADIUS_M / DEG_LAT
+    var south := CENTER.y - MAP_HALF_SIZE_M / DEG_LAT
+    var north := CENTER.y + MAP_HALF_SIZE_M / DEG_LAT
     var lon_scale := DEG_LAT * cos(deg_to_rad(CENTER.y))
-    var west := CENTER.x - RADIUS_M / lon_scale
-    var east := CENTER.x + RADIUS_M / lon_scale
-    var query := "[out:json][timeout:80];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east]
+    var west := CENTER.x - MAP_HALF_SIZE_M / lon_scale
+    var east := CENTER.x + MAP_HALF_SIZE_M / lon_scale
+    # A true 2,000 m x 2,000 m bounding square. Include all mapped roads and building footprints.
+    var query := "[out:json][timeout:90];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east]
     var err := http.request(OVERPASS + "?data=" + query.uri_encode())
     if err != OK:
         status_label.text = "Ошибка запроса карты: " + str(err)
@@ -161,6 +164,13 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
         if item.type == "node":
             nodes[item.id] = Vector2(item.lon, item.lat)
 
+    # Remove the offline sample blocks once real OSM data is available; keep the ground.
+    for child in map_root.get_children():
+        if child == fallback_ground or child == player_car:
+            continue
+        if child.name.begins_with("Fallback_") or child.name.begins_with("Sidewalk_") or child.name.begins_with("Lane_") or child.name.begins_with("Building_") or child.name.begins_with("Window") or child.name.begins_with("Floor_Band") or child.name.begins_with("Tree_") or child.name.begins_with("Lamp_"):
+            child.queue_free()
+
     var road_count := 0
     var building_count := 0
     for item in parsed.elements:
@@ -178,7 +188,7 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
             _make_building(points, tags)
             building_count += 1
 
-    status_label.text = "Грозный • дорог: %d • зданий: %d" % [road_count, building_count]
+    status_label.text = "Грозный • квадрат 2×2 км • дорог: %d • зданий: %d" % [road_count, building_count]
 
 func _to_world(lonlat: Vector2) -> Vector3:
     var x := (lonlat.x - CENTER.x) * DEG_LAT * cos(deg_to_rad(CENTER.y))
