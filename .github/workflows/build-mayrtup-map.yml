@@ -20,6 +20,7 @@ jobs:
       - name: Install Overture data query dependency
         run: python -m pip install --upgrade duckdb
       - name: Download OpenStreetMap data
+        continue-on-error: true
         run: python tools/download_mayrtup_detailed.py
       - name: Add satellite-derived building footprints
         run: python tools/download_overture_buildings.py
