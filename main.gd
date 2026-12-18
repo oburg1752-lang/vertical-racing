@@ -72,18 +72,21 @@ func _physics_process(delta: float) -> void:
 	elif current_forward < max_reverse_speed:
 		velocity -= forward * (current_forward - max_reverse_speed)
 
-	var speed_factor := clampf(absf(current_forward) / 18.0, 0.0, 1.0)
+	var speed_factor := clampf(absf(current_forward) / 32.0, 0.0, 1.0)
 	var steer_input := float(right) - float(left)
-	steering = lerpf(steering, steer_input, minf(delta * 4.5, 1.0))
+	# Progressive steering: calm and predictable at speed, responsive when manoeuvring slowly.
+	steering = lerpf(steering, steer_input, minf(delta * 3.6, 1.0))
 	if absf(current_forward) > 0.8:
 		var direction_sign := 1.0 if current_forward >= 0.0 else -1.0
-		car.rotate_y(-steering * 1.45 * speed_factor * direction_sign * delta)
+		var high_speed_steer := lerpf(1.0, 0.58, speed_factor)
+		car.rotate_y(-steering * 1.05 * high_speed_steer * direction_sign * delta)
 
-	# Small lateral grip: preserve forward momentum while damping sideways slide.
+	# BMW-style road grip: strongly suppress lateral slip while keeping forward momentum.
 	forward = -car.global_transform.basis.z
 	var longitudinal := forward * velocity.dot(forward)
 	var lateral := velocity - longitudinal
-	velocity = longitudinal + lateral.move_toward(Vector3.ZERO, 7.5 * delta)
+	var grip_strength := lerpf(19.0, 13.5, speed_factor)
+	velocity = longitudinal + lateral.move_toward(Vector3.ZERO, grip_strength * delta)
 
 	var next_position := car.global_position + velocity * delta
 	next_position.y = 0.0
