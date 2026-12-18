@@ -181,7 +181,7 @@ func _create_building(pos: Vector3, height: float, width: float, depth: float, s
 		Color(0.38, 0.39, 0.40), Color(0.52, 0.47, 0.40),
 		Color(0.27, 0.31, 0.35), Color(0.58, 0.57, 0.52)
 	]
-	var wall := palettes[posmod(style, palettes.size())]
+	var wall: Color = palettes[posmod(style, palettes.size())]
 	var floors := maxi(2, int(height / 3.2))
 	_add_box(root, Vector3(width, height, depth), Vector3(0, height * 0.5, 0), wall, 0.88)
 	_add_box(root, Vector3(width + 0.35, 0.45, depth + 0.35), Vector3(0, 0.25, 0), Color(0.19, 0.20, 0.21), 0.85)
