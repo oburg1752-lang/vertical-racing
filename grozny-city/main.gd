@@ -81,15 +81,15 @@ func _make_fallback_city() -> void:
         _add_fallback_box("Lane_Dash_%d" % mark, Vector3(0.22, 0.035, 4.0), Vector3(8.0, 0.065, float(mark) * 12.0), Color(0.88, 0.82, 0.58))
 
     for i in range(building_positions.size()):
-        var center := building_positions[i]
+        var center: Vector3 = building_positions[i]
         var size := Vector3(17.0 + float(i % 3) * 3.0, center.y * 2.0, 15.0 + float(i % 2) * 4.0)
-        var facade := [Color(0.70, 0.62, 0.49), Color(0.60, 0.65, 0.66), Color(0.76, 0.72, 0.62)][i % 3]
+        var facade: Color = [Color(0.70, 0.62, 0.49), Color(0.60, 0.65, 0.66), Color(0.76, 0.72, 0.62)][i % 3]
         _add_fallback_box("Fallback_Building_%d" % i, size, center, facade)
         _add_fallback_box("Building_Roof_%d" % i, Vector3(size.x + 0.5, 0.35, size.z + 0.5), center + Vector3(0, size.y * 0.5 + 0.18, 0), Color(0.32, 0.34, 0.35))
         # Repeated dark window strips and light floor bands make facades less toy-like.
         var floors := int(center.y * 2.0 / 3.0)
         for floor_index in range(floors):
-            var y := center.y - size.y * 0.5 + 1.6 + float(floor_index) * 3.0
+            var y: float = center.y - size.y * 0.5 + 1.6 + float(floor_index) * 3.0
             for side in [-1.0, 1.0]:
                 _add_fallback_box("Window_%d_%d_%d" % [i, floor_index, int(side)], Vector3(size.x * 0.28, 1.15, 0.10), center + Vector3(side * size.x * 0.28, y, -size.z * 0.5 - 0.06), Color(0.10, 0.20, 0.27))
                 _add_fallback_box("WindowSide_%d_%d_%d" % [i, floor_index, int(side)], Vector3(0.10, 1.15, size.z * 0.25), center + Vector3(-size.x * 0.5 - 0.06, y, side * size.z * 0.25), Color(0.10, 0.20, 0.27))
