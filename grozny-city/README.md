@@ -1,6 +1,6 @@
 # Grozny City — Godot 4 driving game project
 
-A mobile-first free-driving prototype centered on the Heart of Chechnya Mosque in Grozny (43.31770 N, 45.69394 E).
+A mobile-first free-driving project centered on the Heart of Chechnya Mosque in Grozny (43.31770 N, 45.69394 E). The project bundles the user's OpenStreetMap export so the mapped city loads on first launch without relying on an Overpass download.
 
 ## Current game structure
 
@@ -21,9 +21,9 @@ A mobile-first free-driving prototype centered on the Heart of Chechnya Mosque i
 
 The game requests the local map area from public OpenStreetMap Overpass servers at runtime. The query is intentionally limited to roads, buildings and a small set of useful city features to reduce timeouts on mobile connections. It retries alternate Overpass servers when a response is invalid, times out, or contains no roads. After the first successful download, the validated response is cached in the app's `user://` data folder and can be reused when the network is unavailable.
 
-OpenStreetMap is community-maintained. Completeness varies by block: a missing building in OSM cannot be reconstructed from this data alone. Most buildings do not have exact facade colours, roof materials or heights, so those properties are approximated when tags are absent.
+OpenStreetMap contributors are credited in the in-game HUD. Data is licensed under the Open Database License (ODbL); see https://www.openstreetmap.org/copyright. Completeness varies by block: a missing building in OSM cannot be reconstructed from this data alone. Most buildings do not have exact facade colours, roof materials or heights, so those properties are approximated when tags are absent.
 
-The current project does **not** ship with a pre-downloaded offline Grozny dataset; the first successful map load is required to create the local cache. A working internet connection and Android Internet permission are required for the real OSM city to load. If all Overpass services are unreachable, the scene keeps a neutral ground plane and mosque landmark rather than displaying a fabricated sample neighbourhood.
+The project includes `grozny_city_osm_cache.json`, a 1.4 MB OpenStreetMap export containing 1,226 OSM elements (roads, building footprints and mapped features). The game first loads this bundled file, then can use the runtime Overpass fallback and save a local cache. The export covers a slightly wider source bounding box; the game filters mapped ways to the 1 km × 1 km playable area. OSM data is community-maintained and is not photogrammetry: it provides real mapped positions and footprints, while facade appearance, roof detail and missing heights still require dedicated 3D assets or manual modeling.
 
 ## Driving and collision
 
