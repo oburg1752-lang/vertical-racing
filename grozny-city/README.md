@@ -37,3 +37,10 @@ On-screen left/right steering, gas and brake buttons.
 - Google Maps/Street View imagery is not extracted or redistributed as game assets. OSM geometry remains the primary source for roads and building footprints.
 - KartaView API documentation: https://kartaview.org/doc/photos and https://kartaview.org/terms
 - OpenStreetMap attribution/licence guidance: https://www.openstreetmap.org/copyright
+
+## Expanded real-world city features
+- The Overpass query now requests OSM road and building ways plus mapped leisure, landuse, natural, amenity and man-made areas, as well as amenity/shop/tree/street-lamp nodes.
+- OSM park/green/wood/water/playground/pitch/parking polygons are rendered as ground-level surfaces; mapped tree and street-lamp nodes receive lightweight procedural 3D representations.
+- This improves the street scene using geographic features actually present in OSM. It does not claim that OSM contains every tree, lamp, shopfront, facade colour or exact building height; unmapped details remain approximations.
+- KartaView coverage lookup now requests imagery within a 700 m radius around the map centre. Its public API documents nearby-photo search by coordinates and radius, and sequence/photo metadata. This is a coverage indicator, not an automatic conversion of images into 3D geometry.
+- Visual reconstruction policy: use photos as observational reference, then create original procedural meshes/materials and store manually interpreted measurements/style values in project data. Do not copy protected panorama pixels or proprietary map assets.
