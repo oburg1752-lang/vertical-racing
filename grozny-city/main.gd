@@ -28,6 +28,8 @@ var traffic_agents: Array = []
 var pedestrian_agents: Array = []
 var damage_level := 0
 var last_collision_time := -10.0
+var engine_playback: AudioStreamGeneratorPlayback
+var engine_phase := 0.0
 
 func _ready() -> void:
     _setup_environment()
@@ -1139,6 +1141,19 @@ func _setup_vehicle() -> void:
             visual.material_override = tire_mat
             player_car.add_child(visual)
 
+    var engine_audio := AudioStreamPlayer3D.new()
+    engine_audio.name = "Procedural_Engine_Sound"
+    var engine_stream := AudioStreamGenerator.new()
+    engine_stream.mix_rate = 22050.0
+    engine_stream.buffer_length = 0.18
+    engine_audio.stream = engine_stream
+    engine_audio.volume_db = -18.0
+    engine_audio.unit_size = 8.0
+    engine_audio.max_distance = 55.0
+    player_car.add_child(engine_audio)
+    engine_audio.play()
+    engine_playback = engine_audio.get_stream_playback() as AudioStreamGeneratorPlayback
+
     player_car.contact_monitor = true
     player_car.max_contacts_reported = 8
     player_car.body_entered.connect(_on_player_collision)
@@ -1296,6 +1311,27 @@ func _unhandled_input(event: InputEvent) -> void:
             _toggle_camera()
 
 
+
+
+
+func _process(_delta: float) -> void:
+    if engine_playback == null or player_car == null:
+        return
+    var available := engine_playback.get_frames_available()
+    var frame_count := mini(available, 1024)
+    if frame_count <= 0:
+        return
+    var speed := player_car.linear_velocity.length()
+    var frequency := 58.0 + minf(speed, 34.0) * 3.4
+    var samples := PackedVector2Array()
+    samples.resize(frame_count)
+    for i in range(frame_count):
+        engine_phase += TAU * frequency / 22050.0
+        if engine_phase > TAU:
+            engine_phase = fmod(engine_phase, TAU)
+        var wave := sin(engine_phase) * 0.028 + sin(engine_phase * 2.03) * 0.009
+        samples[i] = Vector2(wave, wave)
+    engine_playback.push_buffer(samples)
 
 func _toggle_camera() -> void:
     camera_mode = 1 - camera_mode
