@@ -479,10 +479,32 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
         wall_color = commercial_palette[colour_seed]
     elif building_type in ["industrial", "warehouse", "farm_auxiliary"]:
         wall_color = industrial_palette[colour_seed]
+
+    # Use additional OSM material tags when local mappers have supplied them.
+    # These are deliberately shared material classes, not one unique material per building.
+    var wall_material_type := str(tags.get("building:facade:material", tags.get("building:material", ""))).to_lower()
+    if wall_material_type in ["brick", "bricks"]:
+        wall_color = Color(0.55, 0.34, 0.25)
+    elif wall_material_type in ["concrete", "plaster", "render", "stucco"]:
+        wall_color = Color(0.67, 0.64, 0.57)
+    elif wall_material_type in ["glass", "curtain_wall"]:
+        wall_color = Color(0.38, 0.49, 0.53)
+    elif wall_material_type in ["metal", "steel", "aluminium"]:
+        wall_color = Color(0.48, 0.51, 0.52)
+    elif wall_material_type in ["wood", "timber"]:
+        wall_color = Color(0.48, 0.35, 0.23)
+
     var mapped_wall_colour := str(tags.get("building:colour", tags.get("building:color", "")))
     if mapped_wall_colour != "":
         wall_color = Color.from_string(mapped_wall_colour, wall_color)
     var roof_color := Color(0.34, 0.32, 0.29)
+    var roof_material_type := str(tags.get("roof:material", "")).to_lower()
+    if roof_material_type in ["metal", "steel", "zinc"]:
+        roof_color = Color(0.39, 0.42, 0.43)
+    elif roof_material_type in ["tile", "terracotta"]:
+        roof_color = Color(0.48, 0.27, 0.19)
+    elif roof_material_type in ["concrete", "asphalt"]:
+        roof_color = Color(0.39, 0.38, 0.35)
     var mapped_roof_colour := str(tags.get("roof:colour", tags.get("roof:color", "")))
     if mapped_roof_colour != "":
         roof_color = Color.from_string(mapped_roof_colour, roof_color)
@@ -513,8 +535,8 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     building.mesh = building_mesh
     var material := StandardMaterial3D.new()
     material.albedo_color = wall_color
-    material.roughness = 0.86
-    material.metallic = 0.0
+    material.roughness = 0.42 if wall_material_type in ["glass", "curtain_wall", "metal", "steel", "aluminium"] else 0.94 if wall_material_type in ["brick", "concrete", "plaster", "render", "stucco"] else 0.82
+    material.metallic = 0.45 if wall_material_type in ["metal", "steel", "aluminium"] else 0.0
     material.cull_mode = BaseMaterial3D.CULL_DISABLED
     building.material_override = material
     map_root.add_child(building)
@@ -540,7 +562,8 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
             roof.mesh = roof_mesh
             var roof_mat := StandardMaterial3D.new()
             roof_mat.albedo_color = roof_color
-            roof_mat.roughness = 0.96
+            roof_mat.roughness = 0.48 if roof_material_type in ["metal", "steel", "zinc"] else 0.94
+            roof_mat.metallic = 0.38 if roof_material_type in ["metal", "steel", "zinc"] else 0.0
             roof_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
             roof.material_override = roof_mat
             map_root.add_child(roof)
