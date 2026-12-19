@@ -571,7 +571,8 @@ func _add_building_facade_details(footprint: PackedVector2Array, height: float, 
         var edge := b - a
         if edge.length() < 2.0:
             continue
-        var outward := (edge.normalized() * Vector2(edge.y, -edge.x)).normalized()
+        var midpoint := (a + b) * 0.5
+        var outward := (midpoint - center).normalized()
         var step := 3.15
         var floor_y := step
         while floor_y < height - 1.0:
@@ -592,8 +593,6 @@ func _add_building_facade_details(footprint: PackedVector2Array, height: float, 
         # A visible roof-edge coping gives flat-roof buildings a finished profile.
         var roof_a := Vector3(a.x, height - 0.12, a.y)
         var roof_b := Vector3(b.x, height - 0.12, b.y)
-        var roof_a2 := roof_a + Vector3(outward.x * 0.18, 0.0, outward.y * 0.18)
-        var roof_b2 := roof_b + Vector3(outward.x * 0.18, 0.0, outward.y * 0.18)
         var top_a := roof_a + Vector3.UP * 0.22
         var top_b := roof_b + Vector3.UP * 0.22
         details.add_vertex(roof_a)
