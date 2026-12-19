@@ -427,13 +427,25 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     if footprint.size() < 3:
         return
 
-    var levels := float(tags.get("building:levels", 0.0))
-    var height := float(tags.get("height", 0.0))
+    # OSM measurements are often strings such as "12 m" or "4.5".
+    # Parse the numeric part instead of silently turning these values into zero.
+    var levels := _parse_osm_number(tags.get("building:levels", 0.0))
+    var height := _parse_osm_number(tags.get("height", 0.0))
+    if height <= 0.0 and levels > 0.0:
+        height = levels * 3.15
     if height <= 0.0:
-        height = levels * 3.1 if levels > 0.0 else 8.0
+        var fallback_type := str(tags.get("building", "yes"))
+        if fallback_type in ["house", "detached", "bungalow", "cabin"]:
+            height = 6.8
+        elif fallback_type in ["apartments", "residential", "commercial", "office", "retail"]:
+            height = 13.0
+        elif fallback_type in ["industrial", "warehouse", "school", "university"]:
+            height = 8.5
+        else:
+            height = 9.5
     if levels > 0.0:
-        height = maxf(height, levels * 2.8)
-    height = clampf(height, 3.0, 100.0)
+        height = maxf(height, levels * 2.9)
+    height = clampf(height, 3.2, 120.0)
 
     var area := absf(_polygon_area(footprint))
     if area < 8.0 or area > 18000.0:
@@ -442,21 +454,31 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     # OSM usually maps footprints, not the photographed paint colour. Use building tags
     # when colour is explicitly mapped, otherwise a restrained local material palette.
     var building_type := str(tags.get("building", "yes"))
-    var wall_color := Color(0.69, 0.66, 0.60)
-    if building_type in ["commercial", "retail", "office", "apartments"]:
-        wall_color = Color(0.62, 0.63, 0.62)
-    elif building_type in ["industrial", "warehouse"]:
-        wall_color = Color(0.53, 0.54, 0.52)
-    elif building_type in ["house", "detached", "residential", "terrace"]:
-        wall_color = Color(0.74, 0.70, 0.63)
-    # Slight deterministic variation avoids the identical toy-block look.
-    var colour_seed := int(absf(footprint[0].x * 7.0 + footprint[0].y * 11.0)) % 5
-    var shade := 0.96 + float(colour_seed) * 0.02
-    wall_color = Color(
-        clampf(wall_color.r * shade, 0.0, 1.0),
-        clampf(wall_color.g * shade, 0.0, 1.0),
-        clampf(wall_color.b * shade, 0.0, 1.0)
-    )
+    # A stronger, varied urban palette; OSM rarely stores exact facade paint colours.
+    var colour_seed := int(absf(footprint[0].x * 7.0 + footprint[0].y * 11.0)) % 7
+    var house_palette: Array[Color] = [
+        Color(0.68, 0.55, 0.40), Color(0.72, 0.64, 0.51),
+        Color(0.57, 0.59, 0.57), Color(0.76, 0.70, 0.58),
+        Color(0.62, 0.57, 0.50), Color(0.66, 0.65, 0.60),
+        Color(0.73, 0.61, 0.48)
+    ]
+    var commercial_palette: Array[Color] = [
+        Color(0.48, 0.53, 0.55), Color(0.56, 0.58, 0.57),
+        Color(0.62, 0.58, 0.51), Color(0.43, 0.49, 0.52),
+        Color(0.67, 0.64, 0.57), Color(0.52, 0.55, 0.52),
+        Color(0.60, 0.56, 0.49)
+    ]
+    var industrial_palette: Array[Color] = [
+        Color(0.43, 0.46, 0.45), Color(0.51, 0.52, 0.48),
+        Color(0.57, 0.54, 0.48), Color(0.46, 0.49, 0.50),
+        Color(0.55, 0.51, 0.45), Color(0.49, 0.51, 0.49),
+        Color(0.59, 0.56, 0.50)
+    ]
+    var wall_color: Color = house_palette[colour_seed]
+    if building_type in ["commercial", "retail", "office", "apartments", "hotel"]:
+        wall_color = commercial_palette[colour_seed]
+    elif building_type in ["industrial", "warehouse", "farm_auxiliary"]:
+        wall_color = industrial_palette[colour_seed]
     var mapped_wall_colour := str(tags.get("building:colour", tags.get("building:color", "")))
     if mapped_wall_colour != "":
         wall_color = Color.from_string(mapped_wall_colour, wall_color)
@@ -491,10 +513,12 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     building.mesh = building_mesh
     var material := StandardMaterial3D.new()
     material.albedo_color = wall_color
-    material.roughness = 0.94
+    material.roughness = 0.86
+    material.metallic = 0.0
     material.cull_mode = BaseMaterial3D.CULL_DISABLED
     building.material_override = material
     map_root.add_child(building)
+    _add_building_facade_details(footprint, height, colour_seed)
 
     # Separate roof surface uses mapped roof colour if available, otherwise dark tile/concrete.
     var roof_indices := Geometry2D.triangulate_polygon(footprint)
@@ -521,6 +545,77 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
             roof.material_override = roof_mat
             map_root.add_child(roof)
     _add_building_windows(footprint, height, building.name)
+
+func _parse_osm_number(value: Variant) -> float:
+    var source := str(value).strip_edges()
+    var regex := RegEx.new()
+    regex.compile("[-+]?[0-9]+([.,][0-9]+)?")
+    var found := regex.search(source)
+    if found == null:
+        return 0.0
+    return found.get_string().replace(",", ".").to_float()
+
+
+func _add_building_facade_details(footprint: PackedVector2Array, height: float, seed: int) -> void:
+    # Thin floor slabs and a parapet break up the plain extruded-block silhouette.
+    var details := SurfaceTool.new()
+    details.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var center := Vector2.ZERO
+    for point in footprint:
+        center += point
+    center /= float(footprint.size())
+
+    for i in range(footprint.size()):
+        var a := footprint[i]
+        var b := footprint[(i + 1) % footprint.size()]
+        var edge := b - a
+        if edge.length() < 2.0:
+            continue
+        var outward := (edge.normalized() * Vector2(edge.y, -edge.x)).normalized()
+        var step := 3.15
+        var floor_y := step
+        while floor_y < height - 1.0:
+            var p0 := a + outward * 0.035
+            var p1 := b + outward * 0.035
+            var low0 := Vector3(p0.x, floor_y, p0.y)
+            var low1 := Vector3(p1.x, floor_y, p1.y)
+            var high0 := low0 + Vector3.UP * 0.075
+            var high1 := low1 + Vector3.UP * 0.075
+            details.add_vertex(low0)
+            details.add_vertex(low1)
+            details.add_vertex(high1)
+            details.add_vertex(low0)
+            details.add_vertex(high1)
+            details.add_vertex(high0)
+            floor_y += step
+
+        # A visible roof-edge coping gives flat-roof buildings a finished profile.
+        var roof_a := Vector3(a.x, height - 0.12, a.y)
+        var roof_b := Vector3(b.x, height - 0.12, b.y)
+        var roof_a2 := roof_a + Vector3(outward.x * 0.18, 0.0, outward.y * 0.18)
+        var roof_b2 := roof_b + Vector3(outward.x * 0.18, 0.0, outward.y * 0.18)
+        var top_a := roof_a + Vector3.UP * 0.22
+        var top_b := roof_b + Vector3.UP * 0.22
+        details.add_vertex(roof_a)
+        details.add_vertex(roof_b)
+        details.add_vertex(top_b)
+        details.add_vertex(roof_a)
+        details.add_vertex(top_b)
+        details.add_vertex(top_a)
+
+    var detail_mesh := details.commit()
+    if detail_mesh == null:
+        return
+    var detail_node := MeshInstance3D.new()
+    detail_node.name = "Facade_Floor_Bands"
+    detail_node.mesh = detail_mesh
+    var trim := StandardMaterial3D.new()
+    trim.albedo_color = Color(0.37, 0.35, 0.31) if seed % 2 == 0 else Color(0.48, 0.45, 0.39)
+    trim.roughness = 0.9
+    trim.cull_mode = BaseMaterial3D.CULL_DISABLED
+    detail_node.material_override = trim
+    map_root.add_child(detail_node)
+
 
 func _add_building_windows(footprint: PackedVector2Array, height: float, building_name: String) -> void:
     # Combine all windows into one mesh per building to avoid creating hundreds of nodes.
@@ -573,9 +668,9 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
     window_node.name = building_name + "_Windows"
     window_node.mesh = window_mesh
     var glass := StandardMaterial3D.new()
-    glass.albedo_color = Color(0.10, 0.16, 0.19)
-    glass.metallic = 0.25
-    glass.roughness = 0.28
+    glass.albedo_color = Color(0.075, 0.14, 0.19)
+    glass.metallic = 0.12
+    glass.roughness = 0.22
     glass.cull_mode = BaseMaterial3D.CULL_DISABLED
     window_node.material_override = glass
     map_root.add_child(window_node)
