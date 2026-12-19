@@ -883,6 +883,15 @@ func _setup_ui() -> void:
     status_label.text = "GROZNY CITY • запуск…"
     panel.add_child(status_label)
 
+    var attribution := Label.new()
+    attribution.text = "Карта: © OpenStreetMap contributors • Уличные фото: KartaView (CC BY-SA 4.0)"
+    attribution.anchor_left = 0.02
+    attribution.anchor_top = 0.125
+    attribution.anchor_right = 0.62
+    attribution.anchor_bottom = 0.17
+    attribution.add_theme_font_size_override("font_size", 11)
+    ui_root.add_child(attribution)
+
     var restart_button := Button.new()
     restart_button.text = "↻ ЗАНОВО"
     restart_button.anchor_left = 0.82
