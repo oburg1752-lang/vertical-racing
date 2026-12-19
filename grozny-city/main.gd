@@ -1146,7 +1146,7 @@ func _setup_vehicle() -> void:
     # First-person camera sits behind the windshield, facing the vehicle's +Z direction.
     cockpit_camera = Camera3D.new()
     cockpit_camera.name = "Cockpit_Camera"
-    cockpit_camera.position = Vector3(0.0, 1.38, 0.42)
+    cockpit_camera.position = Vector3(0.0, 1.38, 1.02)
     cockpit_camera.rotation.y = PI
     cockpit_camera.fov = 78.0
     cockpit_camera.current = false
