@@ -47,8 +47,8 @@ func _ready() -> void:
     InputMap.add_action("reverse")
     free_asset_loader = preload("res://free_asset_loader.gd").new()
     add_child(free_asset_loader)
-    free_asset_loader.asset_loaded.connect(_on_free_asset_loaded)
-    free_asset_loader.start()
+    free_asset_loader.connect("asset_loaded", Callable(self, "_on_free_asset_loaded"))
+    free_asset_loader.call("start")
     _load_city_data()
 
 func _setup_environment() -> void:
