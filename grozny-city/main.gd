@@ -953,6 +953,8 @@ func _make_building(points: Array[Vector3], tags: Dictionary, osm_id: int) -> vo
             roof.material_override = roof_mat
             map_root.add_child(roof)
     _add_building_windows(footprint, height, building.name)
+    if building_type in ["apartments", "residential", "hotel", "office"]:
+        _add_building_balconies(footprint, height, building.name)
     _add_featured_building_details(footprint, height, colour_seed)
 
     # Solid convex collision prevents the car from driving through mapped buildings.
@@ -1099,6 +1101,81 @@ func _add_building_facade_details(footprint: PackedVector2Array, height: float, 
     trim.cull_mode = BaseMaterial3D.CULL_DISABLED
     detail_node.material_override = trim
     map_root.add_child(detail_node)
+
+
+func _add_building_balconies(footprint: PackedVector2Array, height: float, building_name: String) -> void:
+    # Lightweight combined balcony geometry adds depth to apartment facades without
+    # creating a separate physics object for every balcony.
+    var balconies := SurfaceTool.new()
+    balconies.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var center := Vector2.ZERO
+    for point in footprint:
+        center += point
+    center /= float(footprint.size())
+
+    var floor_count := clampi(int(floor(height / 3.2)), 2, 18)
+    for i in range(footprint.size()):
+        var a := footprint[i]
+        var b := footprint[(i + 1) % footprint.size()]
+        var edge := b - a
+        var edge_length := edge.length()
+        if edge_length < 7.0:
+            continue
+        var along := edge / edge_length
+        var outward := ((a + b) * 0.5 - center).normalized()
+        var along_3d := Vector3(along.x, 0.0, along.y)
+        var outward_3d := Vector3(outward.x, 0.0, outward.y)
+        var count := mini(5, maxi(1, int(edge_length / 7.0)))
+        for floor_index in range(1, floor_count):
+            # Alternate balcony rows so the facade does not look mechanically uniform.
+            if (floor_index + i) % 2 != 0:
+                continue
+            var y := float(floor_index) * 3.15 + 0.35
+            if y + 1.2 >= height:
+                continue
+            for balcony_index in range(count):
+                var t := (float(balcony_index) + 0.5) / float(count)
+                var half_width := minf(0.9, edge_length / float(count) * 0.30)
+                var c := a.lerp(b, t)
+                var left := c - along * half_width
+                var right := c + along * half_width
+                var depth := 0.62
+                var back_left := Vector3(left.x, y, left.y) + outward_3d * 0.10
+                var back_right := Vector3(right.x, y, right.y) + outward_3d * 0.10
+                var front_left := back_left + outward_3d * depth
+                var front_right := back_right + outward_3d * depth
+                var slab_top := Vector3.UP * 0.10
+                _add_quad_to_tool(balconies, back_left, back_right, front_right, front_left)
+                _add_quad_to_tool(balconies, back_left + slab_top, front_left + slab_top, front_right + slab_top, back_right + slab_top)
+
+                # Front railing: top rail plus three slim vertical balusters.
+                var rail_bottom := Vector3.UP * 0.16
+                var rail_top := Vector3.UP * 1.05
+                var rail_thickness := 0.045
+                var rail_front_left := front_left + rail_bottom
+                var rail_front_right := front_right + rail_bottom
+                var rail_upper_left := front_left + rail_top
+                var rail_upper_right := front_right + rail_top
+                _add_quad_to_tool(balconies, rail_upper_left, rail_upper_right, rail_upper_right + Vector3.UP * rail_thickness, rail_upper_left + Vector3.UP * rail_thickness)
+                for post_index in range(4):
+                    var post_t := float(post_index) / 3.0
+                    var post_base := rail_front_left.lerp(rail_front_right, post_t)
+                    var post_top := post_base + Vector3.UP * 0.88
+                    var post_side := along_3d * 0.035
+                    _add_quad_to_tool(balconies, post_base - post_side, post_base + post_side, post_top + post_side, post_top - post_side)
+
+    var balcony_mesh := balconies.commit()
+    if balcony_mesh == null:
+        return
+    var balcony_node := MeshInstance3D.new()
+    balcony_node.name = building_name + "_Balconies"
+    balcony_node.mesh = balcony_mesh
+    var balcony_material := StandardMaterial3D.new()
+    balcony_material.albedo_color = Color(0.66, 0.65, 0.61)
+    balcony_material.roughness = 0.82
+    balcony_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    balcony_node.material_override = balcony_material
+    map_root.add_child(balcony_node)
 
 
 func _add_building_windows(footprint: PackedVector2Array, height: float, building_name: String) -> void:
