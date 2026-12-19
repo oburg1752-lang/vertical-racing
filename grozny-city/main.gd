@@ -319,6 +319,8 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
             building_count += 1
 
     status_label.text = "Грозный • квадрат 1×1 км • дорог: %d • зданий: %d" % [road_count, building_count]
+    if street_photo_count >= 0:
+        status_label.text += " • уличных фото KartaView: %d" % street_photo_count
 
 
 func _load_kartaview_data() -> void:
