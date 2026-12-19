@@ -665,6 +665,60 @@ func _make_mapped_street_object(at: Vector3, tags: Dictionary) -> void:
         head_mat.albedo_color = Color(0.86, 0.79, 0.59)
         head.material_override = head_mat
         map_root.add_child(head)
+    elif kind in ["bus_stop", "platform"] or str(tags.get("highway", "")) == "bus_stop":
+        # Simple covered bus shelter with seat, glass side panels and route sign.
+        _street_box("OSM_Bus_Stop_Roof", at + Vector3.UP * 2.55, Vector3(4.2, 0.16, 1.65), Color(0.20, 0.23, 0.24))
+        _street_box("OSM_Bus_Stop_Back_Glass", at + Vector3(0.0, 1.45, -0.72), Vector3(3.9, 1.9, 0.07), Color(0.32, 0.48, 0.51))
+        _street_box("OSM_Bus_Stop_Side_Glass", at + Vector3(-2.0, 1.40, 0.0), Vector3(0.07, 1.8, 1.35), Color(0.34, 0.49, 0.51))
+        _street_box("OSM_Bus_Stop_Bench", at + Vector3(0.0, 0.62, -0.35), Vector3(2.7, 0.14, 0.48), Color(0.34, 0.27, 0.19))
+        for x in [-1.9, 1.9]:
+            _street_box("OSM_Bus_Stop_Support", at + Vector3(x, 1.30, 0.72), Vector3(0.10, 2.6, 0.10), Color(0.18, 0.20, 0.21))
+        _street_box("OSM_Bus_Stop_Sign", at + Vector3(2.45, 2.25, 0.0), Vector3(0.55, 0.8, 0.10), Color(0.12, 0.31, 0.49))
+    elif kind == "traffic_signals":
+        _street_cylinder("OSM_Traffic_Light_Pole", at + Vector3.UP * 2.8, 5.6, 0.09, Color(0.16, 0.17, 0.18))
+        _street_box("OSM_Traffic_Light_Housing", at + Vector3(0.0, 5.05, 0.28), Vector3(0.42, 1.15, 0.30), Color(0.09, 0.10, 0.10))
+        _street_box("OSM_Traffic_Light_Red", at + Vector3(0.0, 5.38, 0.45), Vector3(0.20, 0.20, 0.06), Color(0.88, 0.08, 0.045))
+        _street_box("OSM_Traffic_Light_Amber", at + Vector3(0.0, 5.05, 0.45), Vector3(0.20, 0.20, 0.06), Color(0.95, 0.58, 0.06))
+        _street_box("OSM_Traffic_Light_Green", at + Vector3(0.0, 4.72, 0.45), Vector3(0.20, 0.20, 0.06), Color(0.08, 0.62, 0.19))
+    elif kind == "bench":
+        _street_box("OSM_Bench_Seat", at + Vector3.UP * 0.52, Vector3(1.8, 0.12, 0.48), Color(0.38, 0.28, 0.18))
+        _street_box("OSM_Bench_Back", at + Vector3(0.0, 0.95, -0.20), Vector3(1.8, 0.72, 0.10), Color(0.39, 0.29, 0.19))
+        for x in [-0.72, 0.72]:
+            _street_box("OSM_Bench_Leg", at + Vector3(x, 0.25, 0.0), Vector3(0.09, 0.5, 0.10), Color(0.18, 0.19, 0.19))
+    elif kind in ["waste_basket", "waste_disposal"]:
+        _street_cylinder("OSM_Public_Bin", at + Vector3.UP * 0.55, 1.1, 0.28, Color(0.20, 0.27, 0.25))
+
+func _street_box(object_name: String, at: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
+    var node := MeshInstance3D.new()
+    node.name = object_name
+    var box := BoxMesh.new()
+    box.size = dimensions
+    node.mesh = box
+    node.position = at
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.82
+    node.material_override = material
+    map_root.add_child(node)
+    return node
+
+
+func _street_cylinder(object_name: String, at: Vector3, height: float, radius: float, color: Color) -> MeshInstance3D:
+    var node := MeshInstance3D.new()
+    node.name = object_name
+    var cylinder := CylinderMesh.new()
+    cylinder.top_radius = radius
+    cylinder.bottom_radius = radius
+    cylinder.height = height
+    node.mesh = cylinder
+    node.position = at
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.8
+    node.material_override = material
+    map_root.add_child(node)
+    return node
+
 
 func _make_road(points: Array[Vector3], kind: String) -> void:
     var width := 6.0
