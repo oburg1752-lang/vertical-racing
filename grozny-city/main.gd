@@ -244,7 +244,7 @@ func _load_city_data() -> void:
     var west := CENTER.x - MAP_HALF_SIZE_M / lon_scale
     var east := CENTER.x + MAP_HALF_SIZE_M / lon_scale
     # A true 1,000 m x 1,000 m bounding square. Include mapped roads and building footprints.
-    osm_query = "[out:json][timeout:90];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east]
+    osm_query = "[out:json][timeout:90];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f);way[leisure](%.7f,%.7f,%.7f,%.7f);way[landuse](%.7f,%.7f,%.7f,%.7f);way[natural](%.7f,%.7f,%.7f,%.7f);way[amenity](%.7f,%.7f,%.7f,%.7f);way[man_made](%.7f,%.7f,%.7f,%.7f);node[amenity](%.7f,%.7f,%.7f,%.7f);node[shop](%.7f,%.7f,%.7f,%.7f);node[highway=street_lamp](%.7f,%.7f,%.7f,%.7f);node[natural=tree](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east]
     osm_server_index = 0
     var http := HTTPRequest.new()
     http.name = "OSM_HTTP_Request"
@@ -288,9 +288,12 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
         return
 
     var nodes := {}
+    var node_features: Array = []
     for item in parsed.elements:
         if item.type == "node":
             nodes[item.id] = Vector2(item.lon, item.lat)
+            if item.has("tags"):
+                node_features.append(item)
 
     # Remove the offline sample blocks once real OSM data is available; keep the ground.
     for child in map_root.get_children():
@@ -317,6 +320,11 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
         elif tags.has("building") and points.size() >= 4:
             _make_building(points, tags)
             building_count += 1
+        elif points.size() >= 4 and (tags.has("leisure") or tags.has("landuse") or tags.has("natural") or tags.has("amenity") or tags.has("man_made")):
+            _make_city_area(points, tags)
+
+    for node_feature in node_features:
+        _make_mapped_street_object(_to_world(Vector2(node_feature.lon, node_feature.lat)), node_feature.get("tags", {}))
 
     status_label.text = "Грозный • квадрат 1×1 км • дорог: %d • зданий: %d" % [road_count, building_count]
     if street_photo_count >= 0:
@@ -365,6 +373,102 @@ func _to_world(lonlat: Vector2) -> Vector3:
     var x := (lonlat.x - CENTER.x) * DEG_LAT * cos(deg_to_rad(CENTER.y))
     var z := -(lonlat.y - CENTER.y) * DEG_LAT
     return Vector3(x, 0.0, z)
+
+
+func _make_city_area(points: Array[Vector3], tags: Dictionary) -> void:
+    var polygon := PackedVector2Array()
+    for point in points:
+        var p := Vector2(point.x, point.z)
+        if polygon.is_empty() or polygon[polygon.size() - 1].distance_to(p) > 0.05:
+            polygon.append(p)
+    if polygon.size() > 2 and polygon[0].distance_to(polygon[polygon.size() - 1]) < 0.05:
+        polygon.remove_at(polygon.size() - 1)
+    if polygon.size() < 3 or absf(_polygon_area(polygon)) < 5.0:
+        return
+    var feature := str(tags.get("leisure", tags.get("landuse", tags.get("natural", tags.get("amenity", tags.get("man_made", ""))))))
+    var area_color := Color(0.20, 0.34, 0.19)
+    if feature in ["water", "basin", "reservoir"]:
+        area_color = Color(0.12, 0.28, 0.36)
+    elif feature in ["parking"]:
+        area_color = Color(0.28, 0.29, 0.29)
+    elif feature in ["residential", "commercial", "industrial", "construction"]:
+        return
+    elif feature in ["playground", "pitch"]:
+        area_color = Color(0.25, 0.38, 0.22)
+    elif feature in ["forest", "wood", "scrub"]:
+        area_color = Color(0.13, 0.27, 0.15)
+    var indices := Geometry2D.triangulate_polygon(polygon)
+    if indices.size() < 3:
+        return
+    var tool := SurfaceTool.new()
+    tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for i in range(0, indices.size(), 3):
+        var a := polygon[indices[i]]
+        var b := polygon[indices[i + 1]]
+        var c := polygon[indices[i + 2]]
+        tool.add_vertex(Vector3(a.x, 0.035, a.y))
+        tool.add_vertex(Vector3(b.x, 0.035, b.y))
+        tool.add_vertex(Vector3(c.x, 0.035, c.y))
+    tool.generate_normals()
+    var mesh := tool.commit()
+    if mesh == null:
+        return
+    var area_node := MeshInstance3D.new()
+    area_node.name = "OSM_Area_" + feature
+    area_node.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = area_color
+    material.roughness = 1.0
+    material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    area_node.material_override = material
+    map_root.add_child(area_node)
+
+
+func _make_mapped_street_object(at: Vector3, tags: Dictionary) -> void:
+    var kind := str(tags.get("natural", tags.get("highway", tags.get("amenity", tags.get("shop", "")))))
+    if kind == "tree":
+        var trunk := MeshInstance3D.new()
+        var trunk_mesh := CylinderMesh.new()
+        trunk_mesh.top_radius = 0.13
+        trunk_mesh.bottom_radius = 0.20
+        trunk_mesh.height = 2.8
+        trunk.mesh = trunk_mesh
+        trunk.position = at + Vector3.UP * 1.4
+        var trunk_mat := StandardMaterial3D.new()
+        trunk_mat.albedo_color = Color(0.30, 0.20, 0.12)
+        trunk.material_override = trunk_mat
+        map_root.add_child(trunk)
+        var crown := MeshInstance3D.new()
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 1.45
+        crown_mesh.height = 2.9
+        crown.mesh = crown_mesh
+        crown.position = at + Vector3.UP * 3.45
+        var crown_mat := StandardMaterial3D.new()
+        crown_mat.albedo_color = Color(0.15, 0.32, 0.17)
+        crown.material_override = crown_mat
+        map_root.add_child(crown)
+    elif kind == "street_lamp":
+        var pole := MeshInstance3D.new()
+        var pole_mesh := CylinderMesh.new()
+        pole_mesh.top_radius = 0.055
+        pole_mesh.bottom_radius = 0.085
+        pole_mesh.height = 5.8
+        pole.mesh = pole_mesh
+        pole.position = at + Vector3.UP * 2.9
+        var pole_mat := StandardMaterial3D.new()
+        pole_mat.albedo_color = Color(0.18, 0.19, 0.20)
+        pole.material_override = pole_mat
+        map_root.add_child(pole)
+        var head := MeshInstance3D.new()
+        var head_mesh := BoxMesh.new()
+        head_mesh.size = Vector3(0.75, 0.16, 0.28)
+        head.mesh = head_mesh
+        head.position = at + Vector3(0.28, 5.72, 0.0)
+        var head_mat := StandardMaterial3D.new()
+        head_mat.albedo_color = Color(0.86, 0.79, 0.59)
+        head.material_override = head_mat
+        map_root.add_child(head)
 
 func _make_road(points: Array[Vector3], kind: String) -> void:
     var width := 6.0
