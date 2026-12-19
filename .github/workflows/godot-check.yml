@@ -1,0 +1,20 @@
+name: Godot project validation
+
+on:
+  push:
+    branches:
+      - grozny-final-build
+    paths:
+      - "grozny-city/**"
+      - ".github/workflows/godot-check.yml"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse and import Godot project
+        run: godot --headless --path grozny-city --editor --quit
