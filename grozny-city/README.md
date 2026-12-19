@@ -15,11 +15,11 @@ A separate project folder inside the repository. The original racing-project fil
 - The OSM building outlines and heights are only as complete as the source data. The current building appearance is still procedural geometry, not photorealistic facade assets; windows, balconies, detailed roofs and textures remain to be built.
 - The VAZ is a procedural placeholder, not a model-accurate vehicle. There is no Priora model yet.
 - There is no pedestrian or traffic simulation, no right-hand camera joystick, and no APK exported yet.
-- The map is downloaded at runtime from the public Overpass service, so availability, rate limits and mobile internet affect loading.
+- The map is downloaded at runtime from public Overpass services. The game now sends the query with POST and retries two alternate Overpass servers if the first one fails; service availability, rate limits and mobile internet can still affect loading.
 - This update has not yet been opened and tested in the Godot editor or exported to Android. Treat it as an implementation step, not a verified build.
 
 ## Run
-Open this folder as a project in Godot 4. Allow network access for the Overpass request. Android export requires the matching Godot export templates and Android SDK/JDK setup.
+Open this folder as a project in Godot 4. For Android APK export, open Project > Export, select the Android preset and make sure the Internet permission is enabled; without Android INTERNET permission the OSM request cannot work. Android export also requires the matching Godot export templates and Android SDK/JDK setup.
 
 ## Current touch controls
 On-screen left/right steering, gas and brake buttons.
