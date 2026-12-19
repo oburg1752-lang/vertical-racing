@@ -4,12 +4,16 @@ A separate project folder inside the repository. The original racing-project fil
 
 ## Work completed so far
 - Godot 4 project and 3D runtime scene.
-- Runtime OpenStreetMap Overpass request for roads and mapped building ways in a 2 km radius around Heart of Chechnya Mosque (map center: 43.31770 N, 45.69394 E).
+- Runtime OpenStreetMap Overpass request for roads and mapped building ways inside a 1 km × 1 km square around Heart of Chechnya Mosque (map center: 43.31770 N, 45.69394 E).
 - Road surfaces generated from OSM road polylines, with wider classes for major streets, double-sided asphalt meshes and broken centre markings on local/urban roads.
 - Building walls and roofs now follow the mapped OSM footprint polygon, including non-rectangular outlines; height is estimated from OSM height/levels tags when available.
 - Improved procedural VAZ-2107-inspired sedan blockout: separate body sections, cabin/glass, lights, bumpers and wheel visuals.
 - Basic VehicleBody3D controls and on-screen steering/gas/brake buttons.
 - Mobile renderer setting.
+
+## Map size and performance
+- The playable map is now limited to a 1 km × 1 km square centered on Heart of Chechnya Mosque to reduce mobile memory, geometry and rendering load.
+- Building window generation is capped more tightly to reduce mesh complexity on Android.
 
 ## Known limitations — not a finished realistic game
 - The OSM building outlines and heights are only as complete as the source data. Facade and roof colours now use OSM colour tags when those tags exist, with a varied neutral local palette as fallback. Most OSM buildings do not contain their real photographed paint colours, so exact real-world appearance still requires licensed aerial/street imagery or hand-authored textures; the current geometry is not photogrammetry.
