@@ -27,7 +27,11 @@ jobs:
           test -d /usr/lib/android-sdk
           echo "HOME=$HOME"
           find "$HOME/.local/share/godot/export_templates/4.4.1.stable" -maxdepth 1 -type f -printf "%f\n"
-          cat "$HOME/.config/godot/editor_settings-4.4.tres"
+          grep -E "java_sdk_path|android_sdk_path|debug_keystore =|debug_keystore_user" "$HOME/.config/godot/editor_settings-4.4.tres"
+          keytool -list -keystore /root/debug.keystore -storepass android -alias androiddebugkey
+          sed -i 's@keystore/debug=""@keystore/debug="/root/debug.keystore"@' grozny-city/export_presets.cfg
+          sed -i 's@keystore/debug_user=""@keystore/debug_user="androiddebugkey"@' grozny-city/export_presets.cfg
+          sed -i 's@keystore/debug_password=""@keystore/debug_password="android"@' grozny-city/export_presets.cfg
           java -version
           ls -la /usr/lib/android-sdk
       - name: Export Android APK
