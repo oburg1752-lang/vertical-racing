@@ -5,7 +5,11 @@ extends Node3D
 const CENTER := Vector2(45.69394, 43.31770) # longitude, latitude
 const MAP_HALF_SIZE_M := 1000.0 # 2 km x 2 km square centered on Heart of Chechnya
 const PLAYER_START := Vector3(0.0, 0.46, 58.0) # plaza in front of the mosque, at the map center
-const OVERPASS := "https://overpass-api.de/api/interpreter"
+const OVERPASS_SERVERS := [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"
+]
 const DEG_LAT := 111320.0
 
 var map_root: Node3D
@@ -13,6 +17,8 @@ var status_label: Label
 var player_car: VehicleBody3D
 var fallback_ground: MeshInstance3D
 var follow_camera: Camera3D
+var osm_query := ""
+var osm_server_index := 0
 
 func _ready() -> void:
     _setup_environment()
@@ -229,25 +235,50 @@ func _add_fallback_box(object_name: String, dimensions: Vector3, at: Vector3, co
     map_root.add_child(mesh_instance)
 
 func _load_city_data() -> void:
-    status_label.text = "Загрузка реальной карты Грозного (2×2 км)…"
-    var http := HTTPRequest.new()
-    http.timeout = 90.0
-    add_child(http)
-    http.request_completed.connect(_on_osm_loaded)
+    status_label.text = "Загрузка карты Грозного: подключение к OSM…"
     var south := CENTER.y - MAP_HALF_SIZE_M / DEG_LAT
     var north := CENTER.y + MAP_HALF_SIZE_M / DEG_LAT
     var lon_scale := DEG_LAT * cos(deg_to_rad(CENTER.y))
     var west := CENTER.x - MAP_HALF_SIZE_M / lon_scale
     var east := CENTER.x + MAP_HALF_SIZE_M / lon_scale
-    # A true 2,000 m x 2,000 m bounding square. Include all mapped roads and building footprints.
-    var query := "[out:json][timeout:90];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east]
-    var err := http.request(OVERPASS + "?data=" + query.uri_encode())
-    if err != OK:
-        status_label.text = "Ошибка запроса карты: " + str(err)
+    # A true 2,000 m x 2,000 m bounding square. Include mapped roads and building footprints.
+    osm_query = "[out:json][timeout:90];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east]
+    osm_server_index = 0
+    var http := HTTPRequest.new()
+    http.name = "OSM_HTTP_Request"
+    http.timeout = 120.0
+    http.accept_gzip = true
+    add_child(http)
+    http.request_completed.connect(_on_osm_loaded.bind(http))
+    _request_osm_server(http)
 
-func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+func _request_osm_server(http: HTTPRequest) -> void:
+    var server: String = OVERPASS_SERVERS[osm_server_index]
+    status_label.text = "Загрузка карты Грозного… сервер %d/%d" % [osm_server_index + 1, OVERPASS_SERVERS.size()]
+    var headers := PackedStringArray([
+        "Content-Type: application/x-www-form-urlencoded",
+        "User-Agent: GroznyCity/1.0"
+    ])
+    # POST avoids oversized URL/query failures on mobile networks and proxies.
+    var request_body := "data=" + osm_query.uri_encode()
+    var err := http.request(server, headers, HTTPClient.METHOD_POST, request_body)
+    if err != OK:
+        _try_next_osm_server(http, "Ошибка отправки запроса: " + str(err))
+
+func _try_next_osm_server(http: HTTPRequest, reason: String) -> void:
+    if osm_server_index + 1 < OVERPASS_SERVERS.size():
+        osm_server_index += 1
+        status_label.text = "Сервер OSM не ответил, пробую другой…"
+        _request_osm_server(http)
+    else:
+        status_label.text = "OSM недоступен: " + reason + ". Проверьте интернет и разрешение Internet в Android."
+
+func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
     if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-        status_label.text = "Не удалось загрузить OSM. Проверьте интернет."
+        var reason := "сетевая ошибка " + str(result) + ", HTTP " + str(code)
+        if body.size() > 0:
+            reason += ": " + body.get_string_from_utf8().substr(0, 100)
+        _try_next_osm_server(http, reason)
         return
     var parsed = JSON.parse_string(body.get_string_from_utf8())
     if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("elements"):
