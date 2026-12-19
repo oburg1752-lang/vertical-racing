@@ -273,7 +273,8 @@ func _try_next_osm_server(http: HTTPRequest, reason: String) -> void:
         status_label.text = "Сервер OSM не ответил, пробую другой…"
         _request_osm_server(http)
     else:
-        status_label.text = "OSM недоступен: " + reason + ". Проверьте интернет и разрешение Internet в Android."
+        status_label.text = "OSM не загрузился: " + reason + ". Проверьте интернет и разрешение Internet в Android."
+        http.queue_free()
 
 func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
     if result != HTTPRequest.RESULT_SUCCESS or code != 200:
