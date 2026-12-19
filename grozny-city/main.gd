@@ -509,7 +509,7 @@ func _apply_osm_data(parsed: Dictionary) -> bool:
     for child in map_root.get_children():
         if child == fallback_ground or child == player_car or child.name == "Fallback_Ground":
             continue
-        if child.name.begins_with("Road_") or child.name.begins_with("OSM_") or child.name.begins_with("Building_") or child.name.begins_with("Facade_") or child.name.begins_with("Floor_Band") or child.name.begins_with("Window"):
+        if child.name.begins_with("Road_") or child.name.begins_with("OSM_") or child.name.begins_with("Building_") or child.name.begins_with("Facade_") or child.name.begins_with("Floor_Band") or child.name.begins_with("Window") or child.name.begins_with("GRZ-"):
             child.queue_free()
 
     var road_count := 0
@@ -541,7 +541,7 @@ func _apply_osm_data(parsed: Dictionary) -> bool:
             _make_road(points, str(tags.get("highway", "residential")))
             road_count += 1
         elif tags.has("building") and points.size() >= 4:
-            _make_building(points, tags)
+            _make_building(points, tags, int(item.get("id", 0)))
             building_count += 1
         elif points.size() >= 4 and (tags.has("leisure") or tags.has("landuse") or tags.has("natural")):
             _make_city_area(points, tags)
@@ -756,7 +756,7 @@ func _make_road_markings(points: Array[Vector3], road_width: float, kind: String
     line_node.material_override = line_mat
     map_root.add_child(line_node)
 
-func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
+func _make_building(points: Array[Vector3], tags: Dictionary, osm_id: int) -> void:
     # Remove a duplicated closing point before triangulating the footprint.
     var footprint := PackedVector2Array()
     for point in points:
@@ -794,7 +794,8 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
             height = 9.5
     if levels > 0.0:
         height = maxf(height, levels * 2.9)
-    height = clampf(height, 3.2, 120.0)
+    # Поднимаем низкую застройку до пяти этажей, сохраняя уже высокие здания.
+    height = clampf(maxf(height, 15.0), 15.0, 120.0)
 
     var area := absf(_polygon_area(footprint))
     if area < 8.0 or area > 18000.0:
@@ -879,8 +880,17 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     var building_mesh := mesh_tool.commit()
     if building_mesh == null:
         return
+    building_registry_count += 1
+    var stable_building_id := "GRZ-%07d" % osm_id if osm_id > 0 else "GRZ-%04d" % building_registry_count
     var building := MeshInstance3D.new()
-    building.name = "Building_Footprint"
+    building.name = stable_building_id
+    building.set_meta("building_id", stable_building_id)
+    building.set_meta("osm_way_id", osm_id)
+    building.set_meta("building_type", building_type)
+    building.set_meta("height_m", height)
+    building.set_meta("levels_estimated", int(ceil(height / 3.0)))
+    building.set_meta("center_x", footprint_center.x)
+    building.set_meta("center_z", footprint_center.y)
     building.mesh = building_mesh
     var material := StandardMaterial3D.new()
     material.albedo_color = wall_color
@@ -889,7 +899,7 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     material.cull_mode = BaseMaterial3D.CULL_DISABLED
     building.material_override = material
     map_root.add_child(building)
-    _add_building_facade_details(footprint, height, colour_seed)
+    _add_building_facade_details(footprint, height, colour_seed, stable_building_id)
 
     # Separate roof surface uses mapped roof colour if available, otherwise dark tile/concrete.
     var roof_indices := Geometry2D.triangulate_polygon(footprint)
@@ -907,7 +917,7 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
         var roof_mesh := roof_tool.commit()
         if roof_mesh != null:
             var roof := MeshInstance3D.new()
-            roof.name = "Building_Roof"
+            roof.name = stable_building_id + "_Roof"
             roof.mesh = roof_mesh
             var roof_mat := StandardMaterial3D.new()
             roof_mat.albedo_color = roof_color
@@ -927,13 +937,15 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     var solid_shape := ConvexPolygonShape3D.new()
     solid_shape.points = collision_points
     var building_body := StaticBody3D.new()
-    building_body.name = "Building_Collision"
+    building_body.name = stable_building_id + "_Collision"
+    building_body.set_meta("building_id", stable_building_id)
     var building_collision := CollisionShape3D.new()
     building_collision.shape = solid_shape
     building_body.add_child(building_collision)
     map_root.add_child(building_body)
 
 var featured_building_count := 0
+var building_registry_count := 0
 
 func _add_featured_building_details(footprint: PackedVector2Array, height: float, seed: int) -> void:
     if featured_building_count >= 10 or height < 5.0:
@@ -1003,7 +1015,7 @@ func _parse_osm_number(value: Variant) -> float:
     return found.get_string().replace(",", ".").to_float()
 
 
-func _add_building_facade_details(footprint: PackedVector2Array, height: float, seed: int) -> void:
+func _add_building_facade_details(footprint: PackedVector2Array, height: float, seed: int, building_id: String) -> void:
     # Thin floor slabs and a parapet break up the plain extruded-block silhouette.
     var details := SurfaceTool.new()
     details.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1053,7 +1065,7 @@ func _add_building_facade_details(footprint: PackedVector2Array, height: float, 
     if detail_mesh == null:
         return
     var detail_node := MeshInstance3D.new()
-    detail_node.name = "Facade_Floor_Bands"
+    detail_node.name = building_id + "_Facade_Details"
     detail_node.mesh = detail_mesh
     var trim := StandardMaterial3D.new()
     trim.albedo_color = Color(0.37, 0.35, 0.31) if seed % 2 == 0 else Color(0.48, 0.45, 0.39)
