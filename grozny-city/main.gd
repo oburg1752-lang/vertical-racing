@@ -466,6 +466,7 @@ func _apply_osm_data(parsed: Dictionary) -> bool:
         return false
 
     featured_building_count = 0
+    traffic_routes.clear()
     var nodes := {}
     var node_features: Array = []
     for item in elements:
@@ -1382,6 +1383,18 @@ func _spawn_city_life() -> void:
         skin.albedo_color = Color(0.62, 0.47, 0.35)
         head.material_override = skin
         person.add_child(head)
+        var pedestrian_area := Area3D.new()
+        pedestrian_area.collision_layer = 0
+        pedestrian_area.collision_mask = 1
+        var pedestrian_shape := CollisionShape3D.new()
+        var pedestrian_capsule := CapsuleShape3D.new()
+        pedestrian_capsule.radius = 0.48
+        pedestrian_capsule.height = 1.8
+        pedestrian_shape.shape = pedestrian_capsule
+        pedestrian_shape.position.y = 0.9
+        pedestrian_area.add_child(pedestrian_shape)
+        pedestrian_area.body_entered.connect(_on_pedestrian_hit.bind(person))
+        person.add_child(pedestrian_area)
         map_root.add_child(person)
         pedestrian_agents.append(person)
 
@@ -1452,6 +1465,20 @@ func _on_traffic_hit(body: Node3D, npc: Node3D) -> void:
     player_car.linear_velocity = player_car.linear_velocity * 0.48 + away * minf(speed * 0.25, 5.0)
     _apply_vehicle_damage(speed)
 
+
+
+
+func _on_pedestrian_hit(body: Node3D, person: Node3D) -> void:
+    if body != player_car or person == null:
+        return
+    var speed := player_car.linear_velocity.length()
+    if speed < 2.5:
+        return
+    var away := (person.global_position - player_car.global_position).normalized()
+    person.global_position += away * 3.0
+    player_car.linear_velocity *= 0.55
+    if status_label != null:
+        status_label.text = "ГРОЗНЫЙ  •  пешеход отреагировал на столкновение"
 
 func _apply_vehicle_damage(speed: float) -> void:
     if speed < 5.0:
