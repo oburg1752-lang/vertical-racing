@@ -12,6 +12,7 @@ var map_root: Node3D
 var status_label: Label
 var player_car: VehicleBody3D
 var fallback_ground: MeshInstance3D
+var follow_camera: Camera3D
 
 func _ready() -> void:
     _setup_environment()
@@ -476,7 +477,7 @@ func _setup_vehicle() -> void:
     player_car.name = "VAZ_2107_Player"
     player_car.mass = 1350.0
     player_car.position = PLAYER_START
-    player_car.angular_damp = 3.5
+    player_car.angular_damp = 7.0
     player_car.linear_damp = 0.18
     player_car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
     player_car.center_of_mass = Vector3(0.0, -0.35, 0.0)
@@ -526,11 +527,15 @@ func _setup_vehicle() -> void:
             visual.material_override = tire_mat
             player_car.add_child(visual)
 
-    var camera := Camera3D.new()
-    camera.position = Vector3(0, 4.3, -8.8)
-    camera.rotation_degrees = Vector3(-19.0, 180.0, 0.0)
-    camera.current = true
-    player_car.add_child(camera)
+    # Keep the chase camera independent from chassis roll and suspension shake.
+    follow_camera = Camera3D.new()
+    follow_camera.name = "Stable_Chase_Camera"
+    follow_camera.top_level = true
+    follow_camera.current = true
+    add_child(follow_camera)
+    var yaw_basis := Basis(Vector3.UP, player_car.global_rotation.y)
+    follow_camera.global_position = player_car.global_position + Vector3(0.0, 4.3, 0.0) + yaw_basis * Vector3(0.0, 0.0, -8.8)
+    follow_camera.look_at(player_car.global_position + Vector3(0.0, 0.8, 0.0), Vector3.UP)
 
 func _add_car_box(parent: Node3D, part_name: String, dimensions: Vector3, at: Vector3, color: Color, metal: float) -> void:
     var part := MeshInstance3D.new()
@@ -572,7 +577,15 @@ func _physics_process(_delta: float) -> void:
     # Rotate the chassis directly as well; this keeps steering responsive on mobile.
     var forward_speed := player_car.linear_velocity.dot(forward)
     if absf(forward_speed) > 0.5:
-        player_car.apply_torque(Vector3.UP * steer * signf(forward_speed) * minf(absf(forward_speed), 18.0) * 650.0)
+        player_car.apply_torque(Vector3.UP * steer * signf(forward_speed) * minf(absf(forward_speed), 12.0) * 220.0)
+
+    # Smooth follow position and keep the horizon level while the car turns.
+    if follow_camera != null:
+        var yaw_only := Basis(Vector3.UP, player_car.global_rotation.y)
+        var camera_target := player_car.global_position + Vector3(0.0, 4.3, 0.0) + yaw_only * Vector3(0.0, 0.0, -8.8)
+        var follow_weight := 1.0 - exp(-_delta * 3.2)
+        follow_camera.global_position = follow_camera.global_position.lerp(camera_target, follow_weight)
+        follow_camera.look_at(player_car.global_position + Vector3(0.0, 0.85, 0.0), Vector3.UP)
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
