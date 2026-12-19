@@ -5,14 +5,14 @@ A separate project folder inside the repository. The original racing-project fil
 ## Work completed so far
 - Godot 4 project and 3D runtime scene.
 - Runtime OpenStreetMap Overpass request for roads and mapped building ways in a 2 km radius around Heart of Chechnya Mosque (map center: 43.31770 N, 45.69394 E).
-- Road surfaces generated from OSM road polylines.
+- Road surfaces generated from OSM road polylines, with wider classes for major streets, double-sided asphalt meshes and broken centre markings on local/urban roads.
 - Building walls and roofs now follow the mapped OSM footprint polygon, including non-rectangular outlines; height is estimated from OSM height/levels tags when available.
 - Improved procedural VAZ-2107-inspired sedan blockout: separate body sections, cabin/glass, lights, bumpers and wheel visuals.
 - Basic VehicleBody3D controls and on-screen steering/gas/brake buttons.
 - Mobile renderer setting.
 
 ## Known limitations — not a finished realistic game
-- The OSM building outlines and heights are only as complete as the source data. The current building appearance is still procedural geometry, not photorealistic facade assets; windows, balconies, detailed roofs and textures remain to be built.
+- The OSM building outlines and heights are only as complete as the source data. Facade and roof colours now use OSM colour tags when those tags exist, with a varied neutral local palette as fallback. Most OSM buildings do not contain their real photographed paint colours, so exact real-world appearance still requires licensed aerial/street imagery or hand-authored textures; the current geometry is not photogrammetry.
 - The VAZ is a procedural placeholder, not a model-accurate vehicle. There is no Priora model yet.
 - There is no pedestrian or traffic simulation, no right-hand camera joystick, and no APK exported yet.
 - The map is downloaded at runtime from public Overpass services. The game now sends the query with POST and retries two alternate Overpass servers if the first one fails; service availability, rate limits and mobile internet can still affect loading.
