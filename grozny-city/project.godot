@@ -1,7 +1,8 @@
 config_version=5
 
 [application]
-config/name="GTA Grozny City"
+config/name="Grozny City Drive"
+config/version="1.0"
 run/main_scene="res://main.tscn"
 
 [rendering]
@@ -10,6 +11,7 @@ renderer/rendering_method.mobile="mobile"
 textures/default_filters/use_nearest_mipmap_filter=false
 
 [display]
+window/handheld/orientation=1
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
