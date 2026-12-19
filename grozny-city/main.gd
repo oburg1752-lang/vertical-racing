@@ -3,7 +3,7 @@ extends Node3D
 ## Building volumes follow the actual OSM footprint polygon instead of rectangular placeholders.
 
 const CENTER := Vector2(45.69394, 43.31770) # longitude, latitude
-const MAP_HALF_SIZE_M := 1000.0 # 2 km x 2 km square centered on Heart of Chechnya
+const MAP_HALF_SIZE_M := 500.0 # 1 km x 1 km square centered on Heart of Chechnya
 const PLAYER_START := Vector3(0.0, 0.46, 58.0) # plaza in front of the mosque, at the map center
 const OVERPASS_SERVERS := [
     "https://overpass-api.de/api/interpreter",
@@ -55,7 +55,7 @@ func _make_fallback_city() -> void:
     ground_body.name = "Fallback_Ground"
     var ground_shape := CollisionShape3D.new()
     var ground_box := BoxShape3D.new()
-    ground_box.size = Vector3(2000.0, 0.5, 2000.0)
+    ground_box.size = Vector3(1000.0, 0.5, 1000.0)
     ground_shape.shape = ground_box
     ground_shape.position.y = -0.25
     ground_body.add_child(ground_shape)
@@ -63,7 +63,7 @@ func _make_fallback_city() -> void:
 
     var ground := MeshInstance3D.new()
     var ground_mesh := BoxMesh.new()
-    ground_mesh.size = Vector3(2000.0, 0.5, 2000.0)
+    ground_mesh.size = Vector3(1000.0, 0.5, 1000.0)
     ground.mesh = ground_mesh
     ground.position.y = -0.25
     var ground_mat := StandardMaterial3D.new()
@@ -241,7 +241,7 @@ func _load_city_data() -> void:
     var lon_scale := DEG_LAT * cos(deg_to_rad(CENTER.y))
     var west := CENTER.x - MAP_HALF_SIZE_M / lon_scale
     var east := CENTER.x + MAP_HALF_SIZE_M / lon_scale
-    # A true 2,000 m x 2,000 m bounding square. Include mapped roads and building footprints.
+    # A true 1,000 m x 1,000 m bounding square. Include mapped roads and building footprints.
     osm_query = "[out:json][timeout:90];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east]
     osm_server_index = 0
     var http := HTTPRequest.new()
@@ -316,7 +316,7 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
             _make_building(points, tags)
             building_count += 1
 
-    status_label.text = "Грозный • квадрат 2×2 км • дорог: %d • зданий: %d" % [road_count, building_count]
+    status_label.text = "Грозный • квадрат 1×1 км • дорог: %d • зданий: %d" % [road_count, building_count]
 
 func _to_world(lonlat: Vector2) -> Vector3:
     var x := (lonlat.x - CENTER.x) * DEG_LAT * cos(deg_to_rad(CENTER.y))
@@ -625,7 +625,7 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
         center += point
     center /= float(footprint.size())
 
-    var floor_count := clampi(int(ceil(height / 3.2)), 1, 25)
+    var floor_count := clampi(int(ceil(height / 3.2)), 1, 20)
     for i in range(footprint.size()):
         var a := footprint[i]
         var b := footprint[(i + 1) % footprint.size()]
@@ -635,7 +635,7 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
             continue
         var along := edge.normalized()
         var outward := (Vector2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5) - center).normalized()
-        var windows_per_floor := clampi(int(edge_length / 3.4), 1, 12)
+        var windows_per_floor := clampi(int(edge_length / 3.8), 1, 8)
         var window_width := minf(1.25, edge_length / float(windows_per_floor) * 0.48)
         for floor_index in range(floor_count):
             var window_y := minf(1.65 + float(floor_index) * 3.1, height - 0.65)
