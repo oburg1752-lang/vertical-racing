@@ -1120,11 +1120,11 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
                 windows.add_vertex(p2)
                 windows.add_vertex(p3)
 
-                # Recessed-looking stone frame: four narrow borders and a projecting sill.
-                var frame_offset := outward * 0.075
+                # Recessed-looking stone frame: convert 2D edge vectors to 3D before combining.
+                var along_3d := Vector3(along.x, 0.0, along.y)
+                var outward_3d := Vector3(outward.x, 0.0, outward.y)
+                var frame_offset := outward_3d * 0.075
                 var border := 0.085
-                var outer_left := left - along * border
-                var outer_right := right + along * border
                 var top_inner_left := p3 + frame_offset
                 var top_inner_right := Vector3(right.x, window_y + half_h, right.y) + frame_offset
                 var top_outer_left := top_inner_left + Vector3.UP * border
@@ -1137,12 +1137,12 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
                 _add_quad_to_tool(frames, bottom_outer_left, bottom_outer_right, bottom_inner_right, bottom_inner_left)
                 var left_top := p3 + frame_offset
                 var left_bottom := p0 + frame_offset
-                _add_quad_to_tool(frames, left_top - along * border, left_top, left_bottom, left_bottom - along * border)
+                _add_quad_to_tool(frames, left_top - along_3d * border, left_top, left_bottom, left_bottom - along_3d * border)
                 var right_top := top_inner_right
                 var right_bottom := p1 + frame_offset
-                _add_quad_to_tool(frames, right_top, right_top + along * border, right_bottom + along * border, right_bottom)
-                var sill_front_left := bottom_inner_left - Vector3.UP * 0.10 + frame_offset + outward * 0.10
-                var sill_front_right := bottom_inner_right - Vector3.UP * 0.10 + frame_offset + outward * 0.10
+                _add_quad_to_tool(frames, right_top, right_top + along_3d * border, right_bottom + along_3d * border, right_bottom)
+                var sill_front_left := bottom_inner_left - Vector3.UP * 0.10 + frame_offset + outward_3d * 0.10
+                var sill_front_right := bottom_inner_right - Vector3.UP * 0.10 + frame_offset + outward_3d * 0.10
                 _add_quad_to_tool(frames, bottom_inner_left - Vector3.UP * 0.10, bottom_inner_right - Vector3.UP * 0.10, sill_front_right, sill_front_left)
 
     windows.generate_normals()
