@@ -352,6 +352,7 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
                 windows.add_vertex(p2)
                 windows.add_vertex(p3)
 
+    windows.generate_normals()
     var window_mesh := windows.commit()
     if window_mesh == null:
         return
@@ -387,17 +388,17 @@ func _setup_vehicle() -> void:
 
     # Procedural sedan blockout with separate hood, cabin, glass, bumpers and lights.
     _add_car_box(player_car, "Lower_Body", Vector3(1.72, 0.48, 3.95), Vector3(0, 0.42, 0), Color(0.66, 0.055, 0.045), 0.35)
-    _add_car_box(player_car, "Hood", Vector3(1.68, 0.22, 1.05), Vector3(0, 0.76, -1.32), Color(0.72, 0.07, 0.055), 0.35)
-    _add_car_box(player_car, "Trunk", Vector3(1.66, 0.22, 0.72), Vector3(0, 0.76, 1.52), Color(0.66, 0.055, 0.045), 0.35)
+    _add_car_box(player_car, "Hood", Vector3(1.68, 0.22, 1.05), Vector3(0, 0.76, 1.32), Color(0.72, 0.07, 0.055), 0.35)
+    _add_car_box(player_car, "Trunk", Vector3(1.66, 0.22, 0.72), Vector3(0, 0.76, -1.52), Color(0.66, 0.055, 0.045), 0.35)
     _add_car_box(player_car, "Cabin", Vector3(1.48, 0.78, 1.82), Vector3(0, 1.02, 0.05), Color(0.62, 0.045, 0.04), 0.25)
-    _add_car_box(player_car, "Windshield", Vector3(1.38, 0.58, 0.045), Vector3(0, 1.08, -0.84), Color(0.10, 0.18, 0.22), 0.25)
-    _add_car_box(player_car, "Rear_Glass", Vector3(1.36, 0.55, 0.045), Vector3(0, 1.08, 0.94), Color(0.10, 0.18, 0.22), 0.25)
+    _add_car_box(player_car, "Windshield", Vector3(1.38, 0.58, 0.045), Vector3(0, 1.08, 0.84), Color(0.10, 0.18, 0.22), 0.25)
+    _add_car_box(player_car, "Rear_Glass", Vector3(1.36, 0.55, 0.045), Vector3(0, 1.08, -0.94), Color(0.10, 0.18, 0.22), 0.25)
     for side in [-1.0, 1.0]:
         _add_car_box(player_car, "Side_Glass", Vector3(0.045, 0.48, 1.45), Vector3(side * 0.755, 1.12, 0.05), Color(0.09, 0.16, 0.20), 0.2)
         _add_car_box(player_car, "Bumper", Vector3(1.82, 0.16, 0.12), Vector3(0, 0.34, side * 2.0), Color(0.48, 0.49, 0.50), 0.65)
     for side in [-1.0, 1.0]:
-        _add_car_box(player_car, "Headlight", Vector3(0.34, 0.20, 0.06), Vector3(side * 0.56, 0.60, -2.0), Color(0.92, 0.88, 0.68), 0.1)
-        _add_car_box(player_car, "Tail_Light", Vector3(0.25, 0.23, 0.06), Vector3(side * 0.58, 0.62, 2.0), Color(0.65, 0.025, 0.02), 0.1)
+        _add_car_box(player_car, "Headlight", Vector3(0.34, 0.20, 0.06), Vector3(side * 0.56, 0.60, 2.0), Color(0.92, 0.88, 0.68), 0.1)
+        _add_car_box(player_car, "Tail_Light", Vector3(0.25, 0.23, 0.06), Vector3(side * 0.58, 0.62, -2.0), Color(0.65, 0.025, 0.02), 0.1)
 
     for x in [-0.91, 0.91]:
         for z in [-1.28, 1.28]:
@@ -411,8 +412,8 @@ func _setup_vehicle() -> void:
             wheel.damping_relaxation = 0.72
             wheel.wheel_roll_influence = 0.025
             wheel.wheel_friction_slip = 3.0
-            wheel.use_as_traction = z > 0.0
-            wheel.use_as_steering = z < 0.0
+            wheel.use_as_traction = z < 0.0
+            wheel.use_as_steering = z > 0.0
             player_car.add_child(wheel)
 
             var visual := MeshInstance3D.new()
@@ -430,8 +431,8 @@ func _setup_vehicle() -> void:
             player_car.add_child(visual)
 
     var camera := Camera3D.new()
-    camera.position = Vector3(0, 4.3, 8.8)
-    camera.rotation_degrees.x = -19.0
+    camera.position = Vector3(0, 4.3, -8.8)
+    camera.rotation_degrees = Vector3(-19.0, 180.0, 0.0)
     camera.current = true
     player_car.add_child(camera)
 
@@ -458,11 +459,10 @@ func _physics_process(_delta: float) -> void:
     var speed := player_car.linear_velocity.length()
     var steering_limit := lerpf(0.48, 0.18, clampf(speed / 28.0, 0.0, 1.0))
     player_car.steering = move_toward(player_car.steering, steer * steering_limit, _delta * 2.8)
-    # The car model's hood points toward -Z, while VehicleBody3D's MODEL_FRONT is +Z.
-    # A negative force therefore moves the visible front of this model forward (-Z).
+    # VehicleBody3D's MODEL_FRONT is +Z; the hood, steering wheels and camera are aligned to it.
     var gas_input := maxf(Input.get_action_strength("accelerate"), 1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0)
     var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_SPACE) else 0.0)
-    player_car.engine_force = -gas_input * 900.0
+    player_car.engine_force = gas_input * 900.0
     player_car.brake = brake_input * 90.0
 
 func _setup_ui() -> void:
