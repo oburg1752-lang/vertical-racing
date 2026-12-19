@@ -340,7 +340,7 @@ func _load_kartaview_data() -> void:
     http.accept_gzip = true
     add_child(http)
     http.request_completed.connect(_on_kartaview_loaded.bind(http))
-    var url := "https://api.kartaview.org/2.0/photo/?lat=%.5f&lng=%.5f&zoomLevel=16&join=sequence&orderBy=id&orderDirection=desc" % [CENTER.y, CENTER.x]
+    var url := "https://api.kartaview.org/2.0/photo/?lat=%.5f&lng=%.5f&radius=700&zoomLevel=16&join=sequence&orderBy=id&orderDirection=desc" % [CENTER.y, CENTER.x]
     var err := http.request(url, PackedStringArray(["User-Agent: GroznyCity/1.0"]))
     if err != OK:
         street_photo_count = -1
