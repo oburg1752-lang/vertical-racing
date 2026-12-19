@@ -1366,16 +1366,23 @@ func _spawn_city_life() -> void:
         var npc := Node3D.new()
         npc.name = "Traffic_Car_%02d" % i
         map_root.add_child(npc)
-        _add_car_box(npc, "Traffic_Body", Vector3(1.72, 0.52, 3.75), Vector3(0, 0.48, 0), car_colours[i % car_colours.size()], 0.18)
-        _add_car_box(npc, "Traffic_Cabin", Vector3(1.42, 0.68, 1.72), Vector3(0, 1.02, -0.05), Color(0.10, 0.16, 0.19), 0.12)
-        _add_car_box(npc, "Traffic_Windshield", Vector3(1.30, 0.48, 0.06), Vector3(0, 1.04, 0.82), Color(0.08, 0.14, 0.17), 0.12)
+        var is_bus := i % 4 == 3
+        if is_bus:
+            _add_car_box(npc, "Traffic_Bus_Body", Vector3(2.45, 2.55, 8.2), Vector3(0, 1.35, 0), Color(0.72, 0.70, 0.60), 0.08)
+            _add_car_box(npc, "Traffic_Bus_Front_Glass", Vector3(2.1, 0.88, 0.07), Vector3(0, 2.0, 4.13), Color(0.08, 0.15, 0.19), 0.08)
+            _add_car_box(npc, "Traffic_Bus_Side_Glass_L", Vector3(0.06, 0.82, 6.2), Vector3(-1.24, 1.95, -0.15), Color(0.08, 0.15, 0.19), 0.08)
+            _add_car_box(npc, "Traffic_Bus_Side_Glass_R", Vector3(0.06, 0.82, 6.2), Vector3(1.24, 1.95, -0.15), Color(0.08, 0.15, 0.19), 0.08)
+        else:
+            _add_car_box(npc, "Traffic_Body", Vector3(1.72, 0.52, 3.75), Vector3(0, 0.48, 0), car_colours[i % car_colours.size()], 0.18)
+            _add_car_box(npc, "Traffic_Cabin", Vector3(1.42, 0.68, 1.72), Vector3(0, 1.02, -0.05), Color(0.10, 0.16, 0.19), 0.12)
+            _add_car_box(npc, "Traffic_Windshield", Vector3(1.30, 0.48, 0.06), Vector3(0, 1.04, 0.82), Color(0.08, 0.14, 0.17), 0.12)
         var hit_area := Area3D.new()
         hit_area.name = "Traffic_Hit_Area"
         hit_area.collision_layer = 0
         hit_area.collision_mask = 1
         var hit_shape := CollisionShape3D.new()
         var hit_box := BoxShape3D.new()
-        hit_box.size = Vector3(2.0, 1.6, 4.2)
+        hit_box.size = Vector3(2.8, 3.0, 8.6) if is_bus else Vector3(2.0, 1.6, 4.2)
         hit_shape.shape = hit_box
         hit_shape.position.y = 0.7
         hit_area.add_child(hit_shape)
