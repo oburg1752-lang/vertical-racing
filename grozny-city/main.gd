@@ -717,8 +717,63 @@ func _make_road(points: Array[Vector3], kind: String) -> void:
     road.material_override = mat
     map_root.add_child(road)
 
+    if width >= 6.0:
+        _make_roadside_details(points, width, kind)
     if width >= 6.0 and kind not in ["motorway", "trunk"]:
         _make_road_markings(points, width, kind)
+
+func _make_roadside_details(points: Array[Vector3], road_width: float, kind: String) -> void:
+    # Raised-looking concrete pedestrian strips on both sides of mapped city roads.
+    var sidewalk_tool := SurfaceTool.new()
+    sidewalk_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var curb_tool := SurfaceTool.new()
+    curb_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var half_width := road_width * 0.5
+    for i in range(points.size() - 1):
+        var a := points[i]
+        var b := points[i + 1]
+        var delta := Vector2(b.x - a.x, b.z - a.z)
+        if delta.length() < 1.5:
+            continue
+        var direction := delta.normalized()
+        var side := Vector2(-direction.y, direction.x)
+        for sign in [-1.0, 1.0]:
+            var inner_a := Vector3(a.x + side.x * half_width * sign, 0.075, a.z + side.y * half_width * sign)
+            var inner_b := Vector3(b.x + side.x * half_width * sign, 0.075, b.z + side.y * half_width * sign)
+            var outer_a := Vector3(a.x + side.x * (half_width + 1.65) * sign, 0.075, a.z + side.y * (half_width + 1.65) * sign)
+            var outer_b := Vector3(b.x + side.x * (half_width + 1.65) * sign, 0.075, b.z + side.y * (half_width + 1.65) * sign)
+            _add_quad_to_tool(sidewalk_tool, inner_a, inner_b, outer_b, outer_a)
+            var curb_inner_a := inner_a + Vector3.UP * 0.12
+            var curb_inner_b := inner_b + Vector3.UP * 0.12
+            var curb_outer_a := inner_a + Vector3(side.x * 0.18 * sign, 0.12, side.y * 0.18 * sign)
+            var curb_outer_b := inner_b + Vector3(side.x * 0.18 * sign, 0.12, side.y * 0.18 * sign)
+            _add_quad_to_tool(curb_tool, inner_a, inner_b, curb_inner_b, curb_inner_a)
+            _add_quad_to_tool(curb_tool, curb_inner_a, curb_inner_b, curb_outer_b, curb_outer_a)
+
+    var sidewalk_mesh := sidewalk_tool.commit()
+    if sidewalk_mesh != null:
+        var sidewalk := MeshInstance3D.new()
+        sidewalk.name = "Road_Sidewalk_" + kind
+        sidewalk.mesh = sidewalk_mesh
+        var sidewalk_mat := StandardMaterial3D.new()
+        sidewalk_mat.albedo_color = Color(0.43, 0.43, 0.40)
+        sidewalk_mat.roughness = 1.0
+        sidewalk_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        sidewalk.material_override = sidewalk_mat
+        map_root.add_child(sidewalk)
+
+    var curb_mesh := curb_tool.commit()
+    if curb_mesh != null:
+        var curb := MeshInstance3D.new()
+        curb.name = "Road_Curb_" + kind
+        curb.mesh = curb_mesh
+        var curb_mat := StandardMaterial3D.new()
+        curb_mat.albedo_color = Color(0.63, 0.61, 0.55)
+        curb_mat.roughness = 0.92
+        curb_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        curb.material_override = curb_mat
+        map_root.add_child(curb)
+
 
 func _make_road_markings(points: Array[Vector3], road_width: float, kind: String) -> void:
     # Broken centre line for mapped two-way streets. It follows each real OSM segment.
@@ -957,6 +1012,7 @@ func _make_building(points: Array[Vector3], tags: Dictionary, osm_id: int) -> vo
         _add_commercial_storefronts(footprint, height, building.name)
     if building_type in ["apartments", "residential", "hotel", "office"]:
         _add_building_balconies(footprint, height, building.name)
+    _add_rooftop_and_facade_equipment(footprint, height, colour_seed, building.name, building_type)
     _add_featured_building_details(footprint, height, colour_seed)
 
     # Solid convex collision prevents the car from driving through mapped buildings.
@@ -1185,6 +1241,110 @@ func _add_commercial_storefronts(footprint: PackedVector2Array, height: float, b
         trim_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
         trim_node.material_override = trim_mat
         map_root.add_child(trim_node)
+
+
+func _add_box_to_tool(tool: SurfaceTool, center: Vector3, size: Vector3) -> void:
+    var h := size * 0.5
+    var p000 := center + Vector3(-h.x, -h.y, -h.z)
+    var p001 := center + Vector3(-h.x, -h.y, h.z)
+    var p010 := center + Vector3(-h.x, h.y, -h.z)
+    var p011 := center + Vector3(-h.x, h.y, h.z)
+    var p100 := center + Vector3(h.x, -h.y, -h.z)
+    var p101 := center + Vector3(h.x, -h.y, h.z)
+    var p110 := center + Vector3(h.x, h.y, -h.z)
+    var p111 := center + Vector3(h.x, h.y, h.z)
+    _add_quad_to_tool(tool, p000, p001, p011, p010)
+    _add_quad_to_tool(tool, p100, p110, p111, p101)
+    _add_quad_to_tool(tool, p000, p100, p101, p001)
+    _add_quad_to_tool(tool, p010, p011, p111, p110)
+    _add_quad_to_tool(tool, p000, p010, p110, p100)
+    _add_quad_to_tool(tool, p001, p101, p111, p011)
+
+
+func _add_rooftop_and_facade_equipment(footprint: PackedVector2Array, height: float, seed: int, building_name: String, building_type: String) -> void:
+    # Roof HVAC housings, vents and scattered wall-mounted AC condensers.
+    var roof_tool := SurfaceTool.new()
+    roof_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var ac_tool := SurfaceTool.new()
+    ac_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var center := Vector2.ZERO
+    var min_x := footprint[0].x
+    var max_x := footprint[0].x
+    var min_z := footprint[0].y
+    var max_z := footprint[0].y
+    for point in footprint:
+        center += point
+        min_x = minf(min_x, point.x)
+        max_x = maxf(max_x, point.x)
+        min_z = minf(min_z, point.y)
+        max_z = maxf(max_z, point.y)
+    center /= float(footprint.size())
+    var span_x := max_x - min_x
+    var span_z := max_z - min_z
+    var roof_y := height + 0.24
+
+    # Low parapet-safe ventilation blocks and one larger rooftop service unit.
+    if span_x > 5.0 and span_z > 5.0:
+        var roof_count := 1 + (seed % 3)
+        for i in range(roof_count):
+            var offset_x := (float(i) - float(roof_count - 1) * 0.5) * minf(3.0, span_x * 0.18)
+            var unit_center := Vector3(center.x + offset_x, roof_y + 0.45, center.y)
+            _add_box_to_tool(roof_tool, unit_center, Vector3(1.35, 0.9, 1.05))
+            # Dark grille panel on the visible side of the ventilation housing.
+            _add_box_to_tool(roof_tool, unit_center + Vector3(0.0, 0.0, 0.54), Vector3(0.82, 0.48, 0.035))
+        if building_type in ["apartments", "residential", "commercial", "office", "hotel"]:
+            var tank_center := Vector3(center.x + span_x * 0.22, roof_y + 0.72, center.y - span_z * 0.18)
+            _add_box_to_tool(roof_tool, tank_center, Vector3(1.25, 1.35, 1.25))
+
+    # Condensers are sparse and alternate between facades to avoid visual clutter.
+    if height >= 12.0:
+        for i in range(footprint.size()):
+            var a := footprint[i]
+            var b := footprint[(i + 1) % footprint.size()]
+            var edge := b - a
+            if edge.length() < 8.0:
+                continue
+            var outward := ((a + b) * 0.5 - center).normalized()
+            var along := edge.normalized()
+            var outward_3d := Vector3(outward.x, 0.0, outward.y)
+            var along_3d := Vector3(along.x, 0.0, along.y)
+            var count := mini(3, maxi(1, int(edge.length() / 13.0)))
+            for floor_index in range(1, mini(6, int(height / 3.2))):
+                if (floor_index + i + seed) % 3 != 0:
+                    continue
+                for unit_index in range(count):
+                    var t := (float(unit_index) + 0.5) / float(count)
+                    var p := a.lerp(b, t) + outward * 0.13
+                    var ac_center := Vector3(p.x, float(floor_index) * 3.15 + 2.45, p.y) + outward_3d * 0.10
+                    _add_box_to_tool(ac_tool, ac_center, Vector3(0.72, 0.42, 0.30))
+                    # Small grille ribs across the front of the condenser.
+                    for rib in range(3):
+                        var rib_center := ac_center + along_3d * (float(rib) - 1.0) * 0.16 + outward_3d * 0.16
+                        _add_box_to_tool(ac_tool, rib_center, Vector3(0.035, 0.27, 0.025))
+
+    var roof_mesh := roof_tool.commit()
+    if roof_mesh != null:
+        var roof_node := MeshInstance3D.new()
+        roof_node.name = building_name + "_Roof_Equipment"
+        roof_node.mesh = roof_mesh
+        var roof_mat := StandardMaterial3D.new()
+        roof_mat.albedo_color = Color(0.48, 0.49, 0.47)
+        roof_mat.roughness = 0.86
+        roof_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        roof_node.material_override = roof_mat
+        map_root.add_child(roof_node)
+
+    var ac_mesh := ac_tool.commit()
+    if ac_mesh != null:
+        var ac_node := MeshInstance3D.new()
+        ac_node.name = building_name + "_Air_Conditioners"
+        ac_node.mesh = ac_mesh
+        var ac_mat := StandardMaterial3D.new()
+        ac_mat.albedo_color = Color(0.72, 0.73, 0.70)
+        ac_mat.roughness = 0.72
+        ac_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        ac_node.material_override = ac_mat
+        map_root.add_child(ac_node)
 
 
 func _add_building_balconies(footprint: PackedVector2Array, height: float, building_name: String) -> void:
