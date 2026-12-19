@@ -899,6 +899,27 @@ func _make_building(points: Array[Vector3], tags: Dictionary, osm_id: int) -> vo
     material.cull_mode = BaseMaterial3D.CULL_DISABLED
     building.material_override = material
     map_root.add_child(building)
+
+    # Visible in-world building ID: billboarded above the roof so the player can
+    # identify a building by its GRZ number while driving around the city.
+    var id_label := Label3D.new()
+    id_label.name = stable_building_id + "_Visible_ID"
+    id_label.text = stable_building_id
+    id_label.position = Vector3(footprint_center.x, height + 1.8, footprint_center.y)
+    id_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    id_label.font_size = 64
+    id_label.pixel_size = 0.006
+    id_label.modulate = Color(1.0, 0.91, 0.48, 1.0)
+    id_label.outline_size = 10
+    id_label.outline_modulate = Color(0.08, 0.07, 0.05, 1.0)
+    id_label.no_depth_test = true
+    id_label.shaded = false
+    id_label.render_priority = 2
+    id_label.visibility_range_begin = 8.0
+    id_label.visibility_range_end = 180.0
+    id_label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+    map_root.add_child(id_label)
+
     _add_building_facade_details(footprint, height, colour_seed, stable_building_id)
 
     # Separate roof surface uses mapped roof colour if available, otherwise dark tile/concrete.
