@@ -307,6 +307,64 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     material.cull_mode = BaseMaterial3D.CULL_DISABLED
     building.material_override = material
     map_root.add_child(building)
+    _add_building_windows(footprint, height, building.name)
+
+func _add_building_windows(footprint: PackedVector2Array, height: float, building_name: String) -> void:
+    # Combine all windows into one mesh per building to avoid creating hundreds of nodes.
+    var windows := SurfaceTool.new()
+    windows.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var center := Vector2.ZERO
+    for point in footprint:
+        center += point
+    center /= float(footprint.size())
+
+    var floor_count := clampi(int(ceil(height / 3.2)), 1, 25)
+    for i in range(footprint.size()):
+        var a := footprint[i]
+        var b := footprint[(i + 1) % footprint.size()]
+        var edge := b - a
+        var edge_length := edge.length()
+        if edge_length < 2.4:
+            continue
+        var along := edge.normalized()
+        var outward := (Vector2((a.x + b.x) * 0.5, (a.y + b.y) * 0.5) - center).normalized()
+        var windows_per_floor := clampi(int(edge_length / 3.4), 1, 12)
+        var window_width := minf(1.25, edge_length / float(windows_per_floor) * 0.48)
+        for floor_index in range(floor_count):
+            var window_y := minf(1.65 + float(floor_index) * 3.1, height - 0.65)
+            if window_y < 0.5:
+                continue
+            for window_index in range(windows_per_floor):
+                var t := (float(window_index) + 0.5) / float(windows_per_floor)
+                var c2 := a.lerp(b, t) + outward * 0.045
+                var half_w := window_width * 0.5
+                var half_h := 0.58
+                var left := c2 - along * half_w
+                var right := c2 + along * half_w
+                var p0 := Vector3(left.x, window_y - half_h, left.y)
+                var p1 := Vector3(right.x, window_y - half_h, right.y)
+                var p2 := Vector3(right.x, window_y + half_h, right.y)
+                var p3 := Vector3(left.x, window_y + half_h, left.y)
+                windows.add_vertex(p0)
+                windows.add_vertex(p1)
+                windows.add_vertex(p2)
+                windows.add_vertex(p0)
+                windows.add_vertex(p2)
+                windows.add_vertex(p3)
+
+    var window_mesh := windows.commit()
+    if window_mesh == null:
+        return
+    var window_node := MeshInstance3D.new()
+    window_node.name = building_name + "_Windows"
+    window_node.mesh = window_mesh
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.10, 0.16, 0.19)
+    glass.metallic = 0.25
+    glass.roughness = 0.28
+    glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+    window_node.material_override = glass
+    map_root.add_child(window_node)
 
 func _polygon_area(poly: PackedVector2Array) -> float:
     var area := 0.0
@@ -400,10 +458,11 @@ func _physics_process(_delta: float) -> void:
     var speed := player_car.linear_velocity.length()
     var steering_limit := lerpf(0.48, 0.18, clampf(speed / 28.0, 0.0, 1.0))
     player_car.steering = move_toward(player_car.steering, steer * steering_limit, _delta * 2.8)
-    # VehicleBody3D moves forward along its local -Z axis: positive force is forward.
+    # The car model's hood points toward -Z, while VehicleBody3D's MODEL_FRONT is +Z.
+    # A negative force therefore moves the visible front of this model forward (-Z).
     var gas_input := maxf(Input.get_action_strength("accelerate"), 1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0)
     var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_SPACE) else 0.0)
-    player_car.engine_force = gas_input * 900.0
+    player_car.engine_force = -gas_input * 900.0
     player_car.brake = brake_input * 90.0
 
 func _setup_ui() -> void:
