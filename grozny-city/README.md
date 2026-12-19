@@ -12,6 +12,7 @@ A mobile-first free-driving prototype centered on the Heart of Chechnya Mosque i
 - A detailed procedural Heart of Chechnya landmark is included at the map origin, with a central dome, four minarets, facade bays and courtyard. It remains a hand-built approximation, not a photogrammetric copy.
 - Mobile controls: left/right steering, reverse and accelerator. Keyboard: WASD/arrows, S reverse, C camera switch, R reset.
 - Two switchable views: stable third-person chase camera and first-person cockpit camera.
+- Procedural 3D engine tone changes with vehicle speed.
 - Basic moving traffic vehicles follow mapped OSM road segments. Pedestrian figures move around the mosque-side blocks.
 - Collision response is implemented as an arcade approximation: traffic and pedestrians trigger speed/position reactions; hard impacts reduce speed and apply visible deformation to selected body parts.
 - The street-photo website button and its API request are not present.
@@ -39,7 +40,7 @@ The current project does **not** ship with a pre-downloaded offline Grozny datas
 - Facade windows and floor details are procedural approximations.
 - Traffic and pedestrian behaviour is lightweight and procedural; it is not a full city traffic AI or pedestrian navigation system.
 - Damage is visual/arcade-level, not a deformable-body simulation. There is no finished engine/impact sound system or minimap.
-- No Android APK has been exported. The project still requires a Godot 4 Android export environment, matching export templates, Android SDK/JDK and a successful build.
+- An Android ARM64 debug export preset is included. GitHub Actions now attempts a headless Godot validation and APK export; the APK is only considered available if that workflow completes successfully.
 - This branch has not been run in the Godot editor or tested on an Android device. Godot is not installed in the current editing environment, so a clean parse/build cannot honestly be claimed.
 
 ## Attribution
