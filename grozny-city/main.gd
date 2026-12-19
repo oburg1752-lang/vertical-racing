@@ -76,7 +76,7 @@ func _make_fallback_city() -> void:
     ground_body.name = "Fallback_Ground"
     var ground_shape := CollisionShape3D.new()
     var ground_box := BoxShape3D.new()
-    ground_box.size = Vector3(1000.0, 0.5, 1000.0)
+    ground_box.size = Vector3(1400.0, 0.5, 1400.0)
     ground_shape.shape = ground_box
     ground_shape.position.y = -0.25
     ground_body.add_child(ground_shape)
@@ -85,7 +85,7 @@ func _make_fallback_city() -> void:
     var ground := MeshInstance3D.new()
     ground.name = "Fallback_Ground_Visual"
     var ground_mesh := BoxMesh.new()
-    ground_mesh.size = Vector3(1000.0, 0.5, 1000.0)
+    ground_mesh.size = Vector3(1400.0, 0.5, 1400.0)
     ground.mesh = ground_mesh
     ground.position.y = -0.25
     var ground_mat := StandardMaterial3D.new()
@@ -94,6 +94,25 @@ func _make_fallback_city() -> void:
     ground.material_override = ground_mat
     fallback_ground = ground
     map_root.add_child(ground)
+
+    # A continuous safety floor extends beyond the mapped 1 km square.
+    # Solid perimeter walls prevent the player vehicle from leaving the playable city.
+    var boundary_specs := [
+        [Vector3(0.0, 6.0, -510.0), Vector3(1020.0, 12.0, 2.0)],
+        [Vector3(0.0, 6.0, 510.0), Vector3(1020.0, 12.0, 2.0)],
+        [Vector3(-510.0, 6.0, 0.0), Vector3(2.0, 12.0, 1020.0)],
+        [Vector3(510.0, 6.0, 0.0), Vector3(2.0, 12.0, 1020.0)]
+    ]
+    for spec in boundary_specs:
+        var boundary := StaticBody3D.new()
+        boundary.name = "Map_Safety_Boundary"
+        var boundary_shape := CollisionShape3D.new()
+        var boundary_box := BoxShape3D.new()
+        boundary_box.size = spec[1]
+        boundary_shape.shape = boundary_box
+        boundary.add_child(boundary_shape)
+        boundary.position = spec[0]
+        map_root.add_child(boundary)
 
     # Vehicle chassis collider.
     var chassis_shape := CollisionShape3D.new()
@@ -1393,9 +1412,28 @@ func _apply_traffic_model(npc: Node3D, is_bus: bool, variant: int) -> void:
     if model == null:
         return
     model.name = "Imported_Model"
-    var model_scale := 4.15 if is_bus else 2.35
+    var bounds_list: Array[AABB] = []
+    _collect_visual_bounds(model, Transform3D.IDENTITY, bounds_list)
+    if bounds_list.is_empty():
+        model.queue_free()
+        return
+    var bounds := bounds_list[0]
+    for i in range(1, bounds_list.size()):
+        bounds = bounds.merge(bounds_list[i])
+    if bounds.size.x <= 0.001 or bounds.size.y <= 0.001 or bounds.size.z <= 0.001:
+        model.queue_free()
+        return
+    # Fit the downloaded model to vehicle dimensions and place its lowest point on the road.
+    var target_width := 2.15 if is_bus else 1.82
+    var target_length := 8.0 if is_bus else 4.15
+    var model_scale := minf(target_width / bounds.size.x, target_length / bounds.size.z)
+    model_scale = minf(model_scale, 2.8 / bounds.size.y)
     model.scale = Vector3.ONE * model_scale
-    model.position = Vector3(0.0, 0.04, 0.0)
+    model.position = Vector3(
+        -bounds.get_center().x * model_scale,
+        0.035 - bounds.position.y * model_scale,
+        -bounds.get_center().z * model_scale
+    )
     npc.add_child(model)
 
 
@@ -1412,8 +1450,36 @@ func _apply_pedestrian_model(person: Node3D) -> void:
     if model == null:
         return
     model.name = "Imported_Pedestrian"
-    model.position.y = 0.02
+    var bounds_list: Array[AABB] = []
+    _collect_visual_bounds(model, Transform3D.IDENTITY, bounds_list)
+    if bounds_list.is_empty():
+        model.queue_free()
+        return
+    var bounds := bounds_list[0]
+    for i in range(1, bounds_list.size()):
+        bounds = bounds.merge(bounds_list[i])
+    if bounds.size.y <= 0.001:
+        model.queue_free()
+        return
+    # Normalize arbitrary GLB pivots: feet touch the ground, not the middle of the mesh.
+    var model_scale := 1.72 / bounds.size.y
+    model.scale = Vector3.ONE * model_scale
+    model.position = Vector3(
+        -bounds.get_center().x * model_scale,
+        0.015 - bounds.position.y * model_scale,
+        -bounds.get_center().z * model_scale
+    )
     person.add_child(model)
+
+
+func _collect_visual_bounds(node: Node, parent_transform: Transform3D, bounds: Array[AABB]) -> void:
+    var current_transform := parent_transform
+    if node is Node3D:
+        current_transform = parent_transform * (node as Node3D).transform
+    if node is VisualInstance3D:
+        bounds.append(current_transform * (node as VisualInstance3D).get_aabb())
+    for child in node.get_children():
+        _collect_visual_bounds(child, current_transform, bounds)
 
 
 func _toggle_camera() -> void:
