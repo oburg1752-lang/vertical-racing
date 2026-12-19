@@ -12,6 +12,7 @@ const OVERPASS_SERVERS := [
 ]
 const DEG_LAT := 111320.0
 const OSM_CACHE_PATH := "user://grozny_city_osm_cache.json"
+const BUNDLED_OSM_PATH := "res://grozny_city_osm_cache.json"
 
 var map_root: Node3D
 var status_label: Label
@@ -192,6 +193,15 @@ func _add_fallback_box(object_name: String, dimensions: Vector3, at: Vector3, co
 
 func _load_city_data() -> void:
     # Use the saved city immediately. Do not contact Overpass on every launch.
+    # Prefer the OSM data bundled with the project for fully offline first launch.
+    if FileAccess.file_exists(BUNDLED_OSM_PATH):
+        var bundled_file := FileAccess.open(BUNDLED_OSM_PATH, FileAccess.READ)
+        if bundled_file != null:
+            var bundled_data = JSON.parse_string(bundled_file.get_as_text())
+            bundled_file.close()
+            if typeof(bundled_data) == TYPE_DICTIONARY and _apply_osm_data(bundled_data):
+                status_label.text = "ГРОЗНЫЙ  •  встроенная офлайн-карта загружена"
+                return
     if FileAccess.file_exists(OSM_CACHE_PATH):
         var cache_file := FileAccess.open(OSM_CACHE_PATH, FileAccess.READ)
         if cache_file != null:
