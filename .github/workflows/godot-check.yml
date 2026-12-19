@@ -7,6 +7,12 @@ on:
     paths:
       - "grozny-city/**"
       - ".github/workflows/godot-check.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "grozny-city/**"
+      - ".github/workflows/godot-check.yml"
   workflow_dispatch:
 
 jobs:
