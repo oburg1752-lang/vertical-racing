@@ -200,7 +200,7 @@ func _add_mosque_dome(parent: Node3D, at: Vector3, radius: float, height: float,
     var dome := MeshInstance3D.new()
     var dome_mesh := SphereMesh.new()
     dome_mesh.radius = radius
-    dome_mesh.height = height * 2.0
+    dome_mesh.height = height
     dome.mesh = dome_mesh
     dome.position = at + Vector3.UP * (1.0 + height * 0.5)
     var dome_mat := StandardMaterial3D.new()
