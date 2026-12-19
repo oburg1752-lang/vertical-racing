@@ -32,10 +32,15 @@ jobs:
           test -f /root/debug.keystore
           test -x /usr/lib/jvm/java-17-openjdk-amd64/bin/java
           test -d /usr/lib/android-sdk
+          echo "HOME=$HOME"
+          find "$HOME/.local/share/godot/export_templates/4.4.1.stable" -maxdepth 1 -type f -printf "%f\n"
+          cat "$HOME/.config/godot/editor_settings-4.4.tres"
+          java -version
+          ls -la /usr/lib/android-sdk
       - name: Export Android APK
         run: |
           mkdir -p build
-          godot --headless --path grozny-city --export-debug "Android" "$GITHUB_WORKSPACE/build/GroznyCity-debug.apk"
+          godot --verbose --headless --path grozny-city --export-debug "Android" "$GITHUB_WORKSPACE/build/GroznyCity-debug.apk"
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
