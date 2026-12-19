@@ -4,6 +4,7 @@ extends Node3D
 
 const CENTER := Vector2(45.69394, 43.31770) # longitude, latitude
 const MAP_HALF_SIZE_M := 1000.0 # 2 km x 2 km square centered on Heart of Chechnya
+const PLAYER_START := Vector3(0.0, 0.46, 58.0) # plaza in front of the mosque, at the map center
 const OVERPASS := "https://overpass-api.de/api/interpreter"
 const DEG_LAT := 111320.0
 
@@ -49,7 +50,7 @@ func _make_fallback_city() -> void:
     var ground_box := BoxShape3D.new()
     ground_box.size = Vector3(2000.0, 0.5, 2000.0)
     ground_shape.shape = ground_box
-    ground_shape.position.y = -0.3
+    ground_shape.position.y = -0.25
     ground_body.add_child(ground_shape)
     map_root.add_child(ground_body)
 
@@ -57,7 +58,7 @@ func _make_fallback_city() -> void:
     var ground_mesh := BoxMesh.new()
     ground_mesh.size = Vector3(2000.0, 0.5, 2000.0)
     ground.mesh = ground_mesh
-    ground.position.y = -0.3
+    ground.position.y = -0.25
     var ground_mat := StandardMaterial3D.new()
     ground_mat.albedo_color = Color(0.24, 0.32, 0.22)
     ground.material_override = ground_mat
@@ -119,6 +120,99 @@ func _make_fallback_city() -> void:
     chassis_shape.shape = chassis_box
     chassis_shape.position.y = 0.48
     player_car.add_child(chassis_shape)
+
+    _make_mosque_landmark()
+
+func _make_mosque_landmark() -> void:
+    # Stylized landmark at the exact OSM coordinates used as the map origin.
+    var mosque := Node3D.new()
+    mosque.name = "Heart_of_Chechnya_Mosque"
+    map_root.add_child(mosque)
+
+    var stone := Color(0.78, 0.73, 0.62)
+    var trim := Color(0.91, 0.84, 0.68)
+    var dome_color := Color(0.30, 0.43, 0.53)
+    var gold := Color(0.78, 0.59, 0.24)
+
+    _add_car_box(mosque, "Mosque_Platform", Vector3(76.0, 0.8, 76.0), Vector3(0, 0.4, 0), trim, 0.1)
+    _add_car_box(mosque, "Mosque_Main_Hall", Vector3(66.0, 18.0, 66.0), Vector3(0, 9.8, 0), stone, 0.0)
+    _add_car_box(mosque, "Mosque_Entrance", Vector3(20.0, 12.0, 7.0), Vector3(0, 6.8, 36.0), trim, 0.0)
+
+    var dome := MeshInstance3D.new()
+    var dome_mesh := SphereMesh.new()
+    dome_mesh.radius = 15.0
+    dome_mesh.height = 26.0
+    dome.mesh = dome_mesh
+    dome.position = Vector3(0, 22.0, 0)
+    dome.scale = Vector3(1.0, 1.0, 1.0)
+    var dome_mat := StandardMaterial3D.new()
+    dome_mat.albedo_color = dome_color
+    dome_mat.metallic = 0.22
+    dome_mat.roughness = 0.32
+    dome.material_override = dome_mat
+    mosque.add_child(dome)
+
+    for x in [-39.0, 39.0]:
+        for z in [-39.0, 39.0]:
+            _add_mosque_minaret(mosque, x, z, stone, gold)
+
+    var mosque_body := StaticBody3D.new()
+    mosque_body.name = "Mosque_Collision"
+    var hall_collision := CollisionShape3D.new()
+    var hall_shape := BoxShape3D.new()
+    hall_shape.size = Vector3(66.0, 18.0, 66.0)
+    hall_collision.shape = hall_shape
+    hall_collision.position = Vector3(0, 9.8, 0)
+    mosque_body.add_child(hall_collision)
+    mosque.add_child(mosque_body)
+
+func _add_mosque_minaret(parent: Node3D, x: float, z: float, stone: Color, gold: Color) -> void:
+    var tower := MeshInstance3D.new()
+    var tower_mesh := CylinderMesh.new()
+    tower_mesh.top_radius = 0.42
+    tower_mesh.bottom_radius = 1.55
+    tower_mesh.height = 62.0
+    tower.mesh = tower_mesh
+    tower.position = Vector3(x, 31.0, z)
+    var tower_mat := StandardMaterial3D.new()
+    tower_mat.albedo_color = stone
+    tower_mat.roughness = 0.72
+    tower.material_override = tower_mat
+    parent.add_child(tower)
+
+    for level in [18.0, 37.0, 53.0]:
+        var balcony := MeshInstance3D.new()
+        var balcony_mesh := CylinderMesh.new()
+        balcony_mesh.top_radius = 2.0
+        balcony_mesh.bottom_radius = 2.0
+        balcony_mesh.height = 0.65
+        balcony.mesh = balcony_mesh
+        balcony.position = Vector3(x, level, z)
+        var balcony_mat := StandardMaterial3D.new()
+        balcony_mat.albedo_color = gold
+        balcony.material_override = balcony_mat
+        parent.add_child(balcony)
+
+    var finial := MeshInstance3D.new()
+    var finial_mesh := SphereMesh.new()
+    finial_mesh.radius = 0.7
+    finial_mesh.height = 1.4
+    finial.mesh = finial_mesh
+    finial.position = Vector3(x, 62.8, z)
+    var finial_mat := StandardMaterial3D.new()
+    finial_mat.albedo_color = gold
+    finial.material_override = finial_mat
+    parent.add_child(finial)
+
+    var tower_body := StaticBody3D.new()
+    var tower_collision := CollisionShape3D.new()
+    var tower_shape := CylinderShape3D.new()
+    tower_shape.radius = 1.55
+    tower_shape.height = 62.0
+    tower_collision.shape = tower_shape
+    tower_collision.position = Vector3(x, 31.0, z)
+    tower_body.add_child(tower_collision)
+    parent.add_child(tower_body)
 
 func _add_fallback_box(object_name: String, dimensions: Vector3, at: Vector3, color: Color) -> void:
     var mesh_instance := MeshInstance3D.new()
@@ -379,7 +473,7 @@ func _setup_vehicle() -> void:
     player_car = VehicleBody3D.new()
     player_car.name = "VAZ_2107_Player"
     player_car.mass = 1350.0
-    player_car.position = Vector3(8.0, 0.75, 8.0)
+    player_car.position = PLAYER_START
     player_car.angular_damp = 3.5
     player_car.linear_damp = 0.18
     player_car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
@@ -406,12 +500,12 @@ func _setup_vehicle() -> void:
             wheel.position = Vector3(x, -0.12, z)
             wheel.wheel_radius = 0.34
             wheel.wheel_rest_length = 0.22
-            wheel.suspension_stiffness = 30.0
+            wheel.suspension_stiffness = 18.0
             wheel.suspension_max_force = 18000.0
             wheel.damping_compression = 0.55
             wheel.damping_relaxation = 0.72
             wheel.wheel_roll_influence = 0.025
-            wheel.wheel_friction_slip = 3.0
+            wheel.wheel_friction_slip = 5.0
             wheel.use_as_traction = z < 0.0
             wheel.use_as_steering = z > 0.0
             player_car.add_child(wheel)
@@ -462,8 +556,8 @@ func _physics_process(_delta: float) -> void:
     # VehicleBody3D's MODEL_FRONT is +Z; the hood, steering wheels and camera are aligned to it.
     var gas_input := maxf(Input.get_action_strength("accelerate"), 1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0)
     var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_SPACE) else 0.0)
-    player_car.engine_force = gas_input * 900.0
-    player_car.brake = brake_input * 90.0
+    player_car.engine_force = gas_input * 75.0
+    player_car.brake = brake_input * 32.0
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
@@ -528,7 +622,7 @@ func _respawn_vehicle() -> void:
     if player_car == null:
         return
     # Return the car to its initial position and clear accumulated physics.
-    player_car.global_transform = Transform3D(Basis.IDENTITY, Vector3(8.0, 0.75, 8.0))
+    player_car.global_transform = Transform3D(Basis.IDENTITY, PLAYER_START)
     player_car.linear_velocity = Vector3.ZERO
     player_car.angular_velocity = Vector3.ZERO
     player_car.steering = 0.0
