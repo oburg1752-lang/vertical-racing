@@ -324,11 +324,19 @@ func _to_world(lonlat: Vector2) -> Vector3:
     return Vector3(x, 0.0, z)
 
 func _make_road(points: Array[Vector3], kind: String) -> void:
-    var width := 6.5
-    if kind in ["motorway", "trunk", "primary"]:
+    var width := 6.0
+    if kind in ["motorway", "trunk"]:
+        width = 14.0
+    elif kind in ["primary"]:
         width = 12.0
-    elif kind in ["secondary", "tertiary"]:
+    elif kind in ["secondary"]:
         width = 9.0
+    elif kind in ["tertiary"]:
+        width = 7.5
+    elif kind in ["residential", "unclassified", "living_street"]:
+        width = 6.0
+    elif kind in ["service"]:
+        width = 4.5
     elif kind in ["footway", "path", "cycleway", "pedestrian"]:
         width = 2.0
 
@@ -341,7 +349,8 @@ func _make_road(points: Array[Vector3], kind: String) -> void:
         if delta.length() < 0.1:
             continue
         var side := Vector3(-delta.y, 0.0, delta.x).normalized() * width * 0.5
-        var lift := Vector3.UP * 0.035
+        var lift := Vector3.UP * 0.075
+        # Double-sided road surface prevents disappearing strips from winding/culling.
         surface.add_vertex(a - side + lift)
         surface.add_vertex(a + side + lift)
         surface.add_vertex(b + side + lift)
@@ -357,10 +366,54 @@ func _make_road(points: Array[Vector3], kind: String) -> void:
     road.name = "Road_" + kind
     road.mesh = road_mesh
     var mat := StandardMaterial3D.new()
-    mat.albedo_color = Color(0.105, 0.115, 0.125)
-    mat.roughness = 0.98
+    mat.albedo_color = Color(0.105, 0.108, 0.112)
+    mat.roughness = 1.0
+    mat.cull_mode = BaseMaterial3D.CULL_DISABLED
     road.material_override = mat
     map_root.add_child(road)
+
+    if width >= 6.0 and kind not in ["motorway", "trunk"]:
+        _make_road_markings(points, width, kind)
+
+func _make_road_markings(points: Array[Vector3], road_width: float, kind: String) -> void:
+    # Broken centre line for mapped two-way streets. It follows each real OSM segment.
+    var marks := SurfaceTool.new()
+    marks.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var dash_length := 3.0 if kind in ["primary", "secondary"] else 2.0
+    var gap_length := 4.0 if kind in ["primary", "secondary"] else 5.0
+    for i in range(points.size() - 1):
+        var a := points[i]
+        var b := points[i + 1]
+        var delta := Vector2(b.x - a.x, b.z - a.z)
+        var segment_length := delta.length()
+        if segment_length < 2.0:
+            continue
+        var direction := delta / segment_length
+        var side := Vector3(-direction.y, 0.0, direction.x) * 0.075
+        var cursor := 0.0
+        while cursor < segment_length:
+            var finish := minf(cursor + dash_length, segment_length)
+            var p0 := a + Vector3(direction.x, 0.0, direction.y) * cursor + Vector3.UP * 0.095
+            var p1 := a + Vector3(direction.x, 0.0, direction.y) * finish + Vector3.UP * 0.095
+            marks.add_vertex(p0 - side)
+            marks.add_vertex(p0 + side)
+            marks.add_vertex(p1 + side)
+            marks.add_vertex(p0 - side)
+            marks.add_vertex(p1 + side)
+            marks.add_vertex(p1 - side)
+            cursor += dash_length + gap_length
+    var mark_mesh := marks.commit()
+    if mark_mesh == null:
+        return
+    var line_node := MeshInstance3D.new()
+    line_node.name = "Road_Markings_" + kind
+    line_node.mesh = mark_mesh
+    var line_mat := StandardMaterial3D.new()
+    line_mat.albedo_color = Color(0.82, 0.80, 0.72)
+    line_mat.roughness = 0.9
+    line_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+    line_node.material_override = line_mat
+    map_root.add_child(line_node)
 
 func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     # Remove a duplicated closing point before triangulating the footprint.
@@ -386,14 +439,31 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     if area < 8.0 or area > 18000.0:
         return
 
-    var wall_color := Color(0.68, 0.65, 0.59)
+    # OSM usually maps footprints, not the photographed paint colour. Use building tags
+    # when colour is explicitly mapped, otherwise a restrained local material palette.
     var building_type := str(tags.get("building", "yes"))
-    if building_type in ["commercial", "retail", "office"]:
-        wall_color = Color(0.56, 0.59, 0.61)
+    var wall_color := Color(0.69, 0.66, 0.60)
+    if building_type in ["commercial", "retail", "office", "apartments"]:
+        wall_color = Color(0.62, 0.63, 0.62)
     elif building_type in ["industrial", "warehouse"]:
-        wall_color = Color(0.48, 0.50, 0.49)
-    elif building_type in ["apartments", "residential", "house", "detached"]:
-        wall_color = Color(0.72, 0.69, 0.62)
+        wall_color = Color(0.53, 0.54, 0.52)
+    elif building_type in ["house", "detached", "residential", "terrace"]:
+        wall_color = Color(0.74, 0.70, 0.63)
+    # Slight deterministic variation avoids the identical toy-block look.
+    var colour_seed := int(absf(footprint[0].x * 7.0 + footprint[0].y * 11.0)) % 5
+    var shade := 0.96 + float(colour_seed) * 0.02
+    wall_color = Color(
+        clampf(wall_color.r * shade, 0.0, 1.0),
+        clampf(wall_color.g * shade, 0.0, 1.0),
+        clampf(wall_color.b * shade, 0.0, 1.0)
+    )
+    var mapped_wall_colour := str(tags.get("building:colour", tags.get("building:color", "")))
+    if mapped_wall_colour != "":
+        wall_color = Color.from_string(mapped_wall_colour, wall_color)
+    var roof_color := Color(0.34, 0.32, 0.29)
+    var mapped_roof_colour := str(tags.get("roof:colour", tags.get("roof:color", "")))
+    if mapped_roof_colour != "":
+        roof_color = Color.from_string(mapped_roof_colour, roof_color)
 
     var mesh_tool := SurfaceTool.new()
     mesh_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -412,16 +482,6 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
         mesh_tool.add_vertex(b1)
         mesh_tool.add_vertex(a1)
 
-    # Triangulated roof keeps irregular L-shaped and polygonal footprints.
-    var roof_indices := Geometry2D.triangulate_polygon(footprint)
-    for i in range(0, roof_indices.size(), 3):
-        var p0 := footprint[roof_indices[i]]
-        var p1 := footprint[roof_indices[i + 1]]
-        var p2 := footprint[roof_indices[i + 2]]
-        mesh_tool.add_vertex(Vector3(p0.x, height, p0.y))
-        mesh_tool.add_vertex(Vector3(p1.x, height, p1.y))
-        mesh_tool.add_vertex(Vector3(p2.x, height, p2.y))
-
     mesh_tool.generate_normals()
     var building_mesh := mesh_tool.commit()
     if building_mesh == null:
@@ -431,10 +491,35 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     building.mesh = building_mesh
     var material := StandardMaterial3D.new()
     material.albedo_color = wall_color
-    material.roughness = 0.9
+    material.roughness = 0.94
     material.cull_mode = BaseMaterial3D.CULL_DISABLED
     building.material_override = material
     map_root.add_child(building)
+
+    # Separate roof surface uses mapped roof colour if available, otherwise dark tile/concrete.
+    var roof_indices := Geometry2D.triangulate_polygon(footprint)
+    if roof_indices.size() >= 3:
+        var roof_tool := SurfaceTool.new()
+        roof_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+        for i in range(0, roof_indices.size(), 3):
+            var p0 := footprint[roof_indices[i]]
+            var p1 := footprint[roof_indices[i + 1]]
+            var p2 := footprint[roof_indices[i + 2]]
+            roof_tool.add_vertex(Vector3(p0.x, height + 0.025, p0.y))
+            roof_tool.add_vertex(Vector3(p1.x, height + 0.025, p1.y))
+            roof_tool.add_vertex(Vector3(p2.x, height + 0.025, p2.y))
+        roof_tool.generate_normals()
+        var roof_mesh := roof_tool.commit()
+        if roof_mesh != null:
+            var roof := MeshInstance3D.new()
+            roof.name = "Building_Roof"
+            roof.mesh = roof_mesh
+            var roof_mat := StandardMaterial3D.new()
+            roof_mat.albedo_color = roof_color
+            roof_mat.roughness = 0.96
+            roof_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+            roof.material_override = roof_mat
+            map_root.add_child(roof)
     _add_building_windows(footprint, height, building.name)
 
 func _add_building_windows(footprint: PackedVector2Array, height: float, building_name: String) -> void:
