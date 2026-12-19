@@ -30,6 +30,11 @@ var damage_level := 0
 var last_collision_time := -10.0
 var engine_playback: AudioStreamGeneratorPlayback
 var engine_phase := 0.0
+var free_asset_loader: Node
+var traffic_car_scene_a: PackedScene
+var traffic_car_scene_b: PackedScene
+var traffic_bus_scene: PackedScene
+var pedestrian_scene: PackedScene
 
 func _ready() -> void:
     _setup_environment()
@@ -40,6 +45,10 @@ func _ready() -> void:
     _setup_ui()
     _make_fallback_city()
     InputMap.add_action("reverse")
+    free_asset_loader = preload("res://free_asset_loader.gd").new()
+    add_child(free_asset_loader)
+    free_asset_loader.asset_loaded.connect(_on_free_asset_loaded)
+    free_asset_loader.start()
     _load_city_data()
 
 func _setup_environment() -> void:
@@ -1348,6 +1357,65 @@ func _process(_delta: float) -> void:
         samples[i] = Vector2(wave, wave)
     engine_playback.push_buffer(samples)
 
+func _on_free_asset_loaded(asset_name: String, packed_scene: PackedScene) -> void:
+    match asset_name:
+        "traffic_car_a":
+            traffic_car_scene_a = packed_scene
+        "traffic_car_b":
+            traffic_car_scene_b = packed_scene
+        "city_bus":
+            traffic_bus_scene = packed_scene
+        "pedestrian":
+            pedestrian_scene = packed_scene
+    for agent in traffic_agents:
+        var npc: Node3D = agent.get("node")
+        if is_instance_valid(npc):
+            _apply_traffic_model(npc, bool(agent.get("is_bus", false)), int(agent.get("variant", 0)))
+    for person in pedestrian_agents:
+        if is_instance_valid(person):
+            _apply_pedestrian_model(person)
+
+
+func _apply_traffic_model(npc: Node3D, is_bus: bool, variant: int) -> void:
+    var model_scene: PackedScene
+    if is_bus:
+        model_scene = traffic_bus_scene
+    elif variant % 2 == 0:
+        model_scene = traffic_car_scene_a
+    else:
+        model_scene = traffic_car_scene_b
+    if model_scene == null or npc.get_node_or_null("Imported_Model") != null:
+        return
+    for child in npc.get_children():
+        if child is MeshInstance3D and str(child.name).begins_with("Traffic_"):
+            child.queue_free()
+    var model := model_scene.instantiate() as Node3D
+    if model == null:
+        return
+    model.name = "Imported_Model"
+    var model_scale := 4.15 if is_bus else 2.35
+    model.scale = Vector3.ONE * model_scale
+    model.position = Vector3(0.0, 0.04, 0.0)
+    npc.add_child(model)
+
+
+func _apply_pedestrian_model(person: Node3D) -> void:
+    if pedestrian_scene == null or person.get_node_or_null("Imported_Pedestrian") != null:
+        return
+    var old_body := person.get_node_or_null("Pedestrian_Body")
+    var old_head := person.get_node_or_null("Pedestrian_Head")
+    if old_body != null:
+        old_body.queue_free()
+    if old_head != null:
+        old_head.queue_free()
+    var model := pedestrian_scene.instantiate() as Node3D
+    if model == null:
+        return
+    model.name = "Imported_Pedestrian"
+    model.position.y = 0.02
+    person.add_child(model)
+
+
 func _toggle_camera() -> void:
     camera_mode = 1 - camera_mode
     if cockpit_camera != null:
@@ -1391,6 +1459,7 @@ func _spawn_city_life() -> void:
             _add_car_box(npc, "Traffic_Body", Vector3(1.72, 0.52, 3.75), Vector3(0, 0.48, 0), car_colours[i % car_colours.size()], 0.18)
             _add_car_box(npc, "Traffic_Cabin", Vector3(1.42, 0.68, 1.72), Vector3(0, 1.02, -0.05), Color(0.10, 0.16, 0.19), 0.12)
             _add_car_box(npc, "Traffic_Windshield", Vector3(1.30, 0.48, 0.06), Vector3(0, 1.04, 0.82), Color(0.08, 0.14, 0.17), 0.12)
+        _apply_traffic_model(npc, is_bus, i)
         var hit_area := Area3D.new()
         hit_area.name = "Traffic_Hit_Area"
         hit_area.collision_layer = 0
@@ -1410,7 +1479,9 @@ func _spawn_city_life() -> void:
             "points": route,
             "index": mini(start_index + 1, route.size() - 1),
             "direction": 1,
-            "speed": 4.5 + float(i % 4) * 1.1
+            "speed": 4.5 + float(i % 4) * 1.1,
+            "is_bus": is_bus,
+            "variant": i
         })
 
     # Pedestrians are placed along the mosque-side blocks and walk short sidewalk loops.
@@ -1421,6 +1492,7 @@ func _spawn_city_life() -> void:
         var radius := 54.0 + float(i % 3) * 5.0
         person.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
         var body := MeshInstance3D.new()
+        body.name = "Pedestrian_Body"
         var capsule := CapsuleMesh.new()
         capsule.radius = 0.28
         capsule.height = 1.55
@@ -1432,6 +1504,7 @@ func _spawn_city_life() -> void:
         body.material_override = person_mat
         person.add_child(body)
         var head := MeshInstance3D.new()
+        head.name = "Pedestrian_Head"
         var sphere := SphereMesh.new()
         sphere.radius = 0.18
         sphere.height = 0.36
@@ -1454,6 +1527,7 @@ func _spawn_city_life() -> void:
         pedestrian_area.body_entered.connect(_on_pedestrian_hit.bind(person))
         person.add_child(pedestrian_area)
         map_root.add_child(person)
+        _apply_pedestrian_model(person)
         pedestrian_agents.append(person)
 
 
