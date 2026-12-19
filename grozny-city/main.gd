@@ -239,7 +239,7 @@ func _try_next_osm_server(http: HTTPRequest, reason: String) -> void:
                 http.queue_free()
                 return
 
-    status_label.text = "Карта не загрузилась. Проверьте интернет и разрешение Internet."
+    status_label.text = "Карта не загрузилась: " + reason.substr(0, 90) + ". Проверьте интернет."
     http.queue_free()
 
 
@@ -326,7 +326,7 @@ func _apply_osm_data(parsed: Dictionary) -> bool:
         )
 
     status_label.text = "ГРОЗНЫЙ  •  улиц: %d  •  зданий: %d" % [road_count, building_count]
-    return road_count > 0 and building_count > 0
+    return road_count > 0
 
 
 func _to_world(lonlat: Vector2) -> Vector3:
