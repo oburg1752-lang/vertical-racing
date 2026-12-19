@@ -29,6 +29,7 @@ func _ready() -> void:
     _setup_vehicle()
     _setup_ui()
     _make_fallback_city()
+    InputMap.add_action("reverse")
     _load_city_data()
 
 func _setup_environment() -> void:
@@ -190,6 +191,15 @@ func _add_fallback_box(object_name: String, dimensions: Vector3, at: Vector3, co
     map_root.add_child(mesh_instance)
 
 func _load_city_data() -> void:
+    # Use the saved city immediately. Do not contact Overpass on every launch.
+    if FileAccess.file_exists(OSM_CACHE_PATH):
+        var cache_file := FileAccess.open(OSM_CACHE_PATH, FileAccess.READ)
+        if cache_file != null:
+            var cached_data = JSON.parse_string(cache_file.get_as_text())
+            cache_file.close()
+            if typeof(cached_data) == TYPE_DICTIONARY and _apply_osm_data(cached_data):
+                status_label.text = "ГРОЗНЫЙ  •  локальная карта загружена"
+                return
     status_label.text = "Загрузка карты Грозного: подключение к OSM…"
     var south := CENTER.y - MAP_HALF_SIZE_M / DEG_LAT
     var north := CENTER.y + MAP_HALF_SIZE_M / DEG_LAT
@@ -920,18 +930,16 @@ func _physics_process(_delta: float) -> void:
     player_car.steering = move_toward(player_car.steering, steer * steering_limit, _delta * 2.8)
     # VehicleBody3D's MODEL_FRONT is +Z; the hood, steering wheels and camera are aligned to it.
     var gas_input := maxf(Input.get_action_strength("accelerate"), 1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0)
-    var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_SPACE) else 0.0)
-    # Arcade drive fallback: apply force directly to the chassis so the car can
-    # accelerate even if VehicleWheel3D raycasts fail to register ground contact.
+    var reverse_input := maxf(Input.get_action_strength("reverse"), 1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) else 0.0)
+    # Forward and reverse are separate drive directions; no brake button.
     player_car.engine_force = 0.0
     player_car.brake = 0.0
     var forward := player_car.global_transform.basis.z.normalized()
-    if gas_input > 0.0 and speed < 36.0:
+    var signed_speed := player_car.linear_velocity.dot(forward)
+    if gas_input > 0.0 and reverse_input <= 0.0 and signed_speed < 36.0:
         player_car.apply_central_force(forward * gas_input * 13500.0)
-    if brake_input > 0.0:
-        var horizontal_velocity := Vector3(player_car.linear_velocity.x, 0.0, player_car.linear_velocity.z)
-        if horizontal_velocity.length() > 0.15:
-            player_car.apply_central_force(-horizontal_velocity.normalized() * brake_input * 18000.0)
+    elif reverse_input > 0.0 and gas_input <= 0.0 and signed_speed > -12.0:
+        player_car.apply_central_force(-forward * reverse_input * 9500.0)
     # Rotate the chassis directly as well; this keeps steering responsive on mobile.
     var forward_speed := player_car.linear_velocity.dot(forward)
     if absf(forward_speed) > 0.5:
@@ -988,7 +996,7 @@ func _setup_ui() -> void:
     # Mobile driving controls.
     _add_hold_button(ui_root, "◀", "steer_left", 0.025, 0.80, 0.135, 0.97)
     _add_hold_button(ui_root, "▶", "steer_right", 0.145, 0.80, 0.255, 0.97)
-    _add_hold_button(ui_root, "ТОРМОЗ", "brake", 0.715, 0.82, 0.835, 0.97)
+    _add_hold_button(ui_root, "НАЗАД", "reverse", 0.715, 0.82, 0.835, 0.97)
     _add_hold_button(ui_root, "ГАЗ", "accelerate", 0.85, 0.77, 0.98, 0.97)
 
 func _add_hold_button(parent: Control, caption: String, action: String, left: float, top: float, right: float, bottom: float) -> void:
