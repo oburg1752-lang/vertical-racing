@@ -21,6 +21,13 @@ var fallback_ground: MeshInstance3D
 var follow_camera: Camera3D
 var osm_query := ""
 var osm_server_index := 0
+var cockpit_camera: Camera3D
+var camera_mode := 0 # 0 = chase, 1 = cockpit
+var traffic_routes: Array = []
+var traffic_agents: Array = []
+var pedestrian_agents: Array = []
+var damage_level := 0
+var last_collision_time := -10.0
 
 func _ready() -> void:
     _setup_environment()
@@ -500,6 +507,7 @@ func _apply_osm_data(parsed: Dictionary) -> bool:
         )
 
     status_label.text = "ГРОЗНЫЙ  •  улиц: %d  •  зданий: %d" % [road_count, building_count]
+    _spawn_city_life()
     return road_count > 0
 
 
@@ -625,6 +633,8 @@ func _make_road(points: Array[Vector3], kind: String) -> void:
     elif kind in ["footway", "path", "cycleway", "pedestrian"]:
         width = 2.0
 
+    if width >= 6.0 and points.size() >= 2:
+        traffic_routes.append(points.duplicate())
     var surface := SurfaceTool.new()
     surface.begin(Mesh.PRIMITIVE_TRIANGLES)
     for i in range(points.size() - 1):
@@ -1128,6 +1138,19 @@ func _setup_vehicle() -> void:
             visual.material_override = tire_mat
             player_car.add_child(visual)
 
+    player_car.contact_monitor = true
+    player_car.max_contacts_reported = 8
+    player_car.body_entered.connect(_on_player_collision)
+
+    # First-person camera sits behind the windshield, facing the vehicle's +Z direction.
+    cockpit_camera = Camera3D.new()
+    cockpit_camera.name = "Cockpit_Camera"
+    cockpit_camera.position = Vector3(0.0, 1.38, 0.42)
+    cockpit_camera.rotation.y = PI
+    cockpit_camera.fov = 78.0
+    cockpit_camera.current = false
+    player_car.add_child(cockpit_camera)
+
     # Keep the chase camera independent from chassis roll and suspension shake.
     follow_camera = Camera3D.new()
     follow_camera.name = "Stable_Chase_Camera"
@@ -1178,8 +1201,11 @@ func _physics_process(_delta: float) -> void:
     if absf(forward_speed) > 0.5:
         player_car.apply_torque(Vector3.UP * -steer * signf(forward_speed) * minf(absf(forward_speed), 12.0) * 85.0)
 
+    _update_traffic(_delta)
+    _update_pedestrians(_delta)
+
     # Smooth follow position and keep the horizon level while the car turns.
-    if follow_camera != null:
+    if follow_camera != null and camera_mode == 0:
         var yaw_only := Basis(Vector3.UP, player_car.global_rotation.y)
         var camera_target := player_car.global_position + Vector3(0.0, 4.3, 0.0) + yaw_only * Vector3(0.0, 0.0, -8.8)
         var follow_weight := 1.0 - exp(-_delta * 3.2)
@@ -1215,6 +1241,15 @@ func _setup_ui() -> void:
     attribution.anchor_bottom = 0.145
     attribution.add_theme_font_size_override("font_size", 10)
     ui_root.add_child(attribution)
+
+    var camera_button := Button.new()
+    camera_button.text = "КАМЕРА"
+    camera_button.anchor_left = 0.77
+    camera_button.anchor_top = 0.02
+    camera_button.anchor_right = 0.89
+    camera_button.anchor_bottom = 0.105
+    camera_button.pressed.connect(_toggle_camera)
+    ui_root.add_child(camera_button)
 
     var restart_button := Button.new()
     restart_button.text = "↻"
@@ -1253,8 +1288,186 @@ func _add_hold_button(parent: Control, caption: String, action: String, left: fl
     parent.add_child(button)
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
-        _respawn_vehicle()
+    if event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode == KEY_R:
+            _respawn_vehicle()
+        elif event.keycode == KEY_C:
+            _toggle_camera()
+
+
+
+func _toggle_camera() -> void:
+    camera_mode = 1 - camera_mode
+    if cockpit_camera != null:
+        cockpit_camera.current = camera_mode == 1
+    if follow_camera != null:
+        follow_camera.current = camera_mode == 0
+
+
+func _spawn_city_life() -> void:
+    # Clear previous traffic if the OSM data is refreshed.
+    for agent in traffic_agents:
+        if is_instance_valid(agent.get("node")):
+            agent["node"].queue_free()
+    traffic_agents.clear()
+    for agent in pedestrian_agents:
+        if is_instance_valid(agent):
+            agent.queue_free()
+    pedestrian_agents.clear()
+
+    var usable_routes: Array = []
+    for route in traffic_routes:
+        if route.size() >= 2 and route[0].distance_to(route[route.size() - 1]) > 45.0:
+            usable_routes.append(route)
+    var car_colours: Array[Color] = [
+        Color(0.78, 0.78, 0.74), Color(0.10, 0.14, 0.18),
+        Color(0.08, 0.28, 0.48), Color(0.52, 0.12, 0.08),
+        Color(0.72, 0.66, 0.52), Color(0.18, 0.20, 0.18)
+    ]
+    for i in range(mini(usable_routes.size(), 8)):
+        var route: Array = usable_routes[i]
+        var npc := Node3D.new()
+        npc.name = "Traffic_Car_%02d" % i
+        map_root.add_child(npc)
+        _add_car_box(npc, "Traffic_Body", Vector3(1.72, 0.52, 3.75), Vector3(0, 0.48, 0), car_colours[i % car_colours.size()], 0.18)
+        _add_car_box(npc, "Traffic_Cabin", Vector3(1.42, 0.68, 1.72), Vector3(0, 1.02, -0.05), Color(0.10, 0.16, 0.19), 0.12)
+        _add_car_box(npc, "Traffic_Windshield", Vector3(1.30, 0.48, 0.06), Vector3(0, 1.04, 0.82), Color(0.08, 0.14, 0.17), 0.12)
+        var hit_area := Area3D.new()
+        hit_area.name = "Traffic_Hit_Area"
+        hit_area.collision_layer = 0
+        hit_area.collision_mask = 1
+        var hit_shape := CollisionShape3D.new()
+        var hit_box := BoxShape3D.new()
+        hit_box.size = Vector3(2.0, 1.6, 4.2)
+        hit_shape.shape = hit_box
+        hit_shape.position.y = 0.7
+        hit_area.add_child(hit_shape)
+        hit_area.body_entered.connect(_on_traffic_hit.bind(npc))
+        npc.add_child(hit_area)
+        var start_index := int(float(route.size() - 1) * float(i + 1) / float(mini(usable_routes.size(), 8) + 1))
+        npc.position = route[start_index] + Vector3.UP * 0.05
+        traffic_agents.append({
+            "node": npc,
+            "points": route,
+            "index": mini(start_index + 1, route.size() - 1),
+            "direction": 1,
+            "speed": 4.5 + float(i % 4) * 1.1
+        })
+
+    # Pedestrians are placed along the mosque-side blocks and walk short sidewalk loops.
+    for i in range(10):
+        var person := Node3D.new()
+        person.name = "Pedestrian_%02d" % i
+        var angle := TAU * float(i) / 10.0
+        var radius := 54.0 + float(i % 3) * 5.0
+        person.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+        var body := MeshInstance3D.new()
+        var capsule := CapsuleMesh.new()
+        capsule.radius = 0.28
+        capsule.height = 1.55
+        body.mesh = capsule
+        body.position.y = 0.78
+        var person_mat := StandardMaterial3D.new()
+        person_mat.albedo_color = [Color(0.18, 0.22, 0.28), Color(0.46, 0.30, 0.20), Color(0.24, 0.34, 0.22), Color(0.55, 0.52, 0.45)][i % 4]
+        person_mat.roughness = 0.88
+        body.material_override = person_mat
+        person.add_child(body)
+        var head := MeshInstance3D.new()
+        var sphere := SphereMesh.new()
+        sphere.radius = 0.18
+        sphere.height = 0.36
+        head.mesh = sphere
+        head.position.y = 1.67
+        var skin := StandardMaterial3D.new()
+        skin.albedo_color = Color(0.62, 0.47, 0.35)
+        head.material_override = skin
+        person.add_child(head)
+        map_root.add_child(person)
+        pedestrian_agents.append(person)
+
+
+func _update_traffic(delta: float) -> void:
+    for agent in traffic_agents:
+        var npc: Node3D = agent.get("node")
+        if not is_instance_valid(npc):
+            continue
+        var route: Array = agent.get("points", [])
+        if route.size() < 2:
+            continue
+        var idx: int = int(agent.get("index", 1))
+        var direction: int = int(agent.get("direction", 1))
+        var target: Vector3 = route[idx]
+        var current: Vector3 = npc.global_position
+        var flat_target := Vector3(target.x, current.y, target.z)
+        var offset := flat_target - current
+        if offset.length() < 3.0:
+            idx += direction
+            if idx >= route.size():
+                direction = -1
+                idx = route.size() - 2
+            elif idx < 0:
+                direction = 1
+                idx = 1
+            target = route[idx]
+            offset = Vector3(target.x, current.y, target.z) - current
+        if offset.length() > 0.1:
+            var travel := offset.normalized()
+            npc.global_position = current + travel * float(agent.get("speed", 5.0)) * delta
+            npc.rotation.y = atan2(travel.x, travel.z)
+        agent["index"] = idx
+        agent["direction"] = direction
+
+
+func _update_pedestrians(delta: float) -> void:
+    for i in range(pedestrian_agents.size()):
+        var person: Node3D = pedestrian_agents[i]
+        if not is_instance_valid(person):
+            continue
+        var phase := float(Time.get_ticks_msec()) * 0.00022 + float(i) * 0.71
+        var radius := 54.0 + float(i % 3) * 5.0
+        var target := Vector3(cos(phase) * radius, 0.0, sin(phase) * radius)
+        var direction := target - person.position
+        if direction.length() > 0.15:
+            person.position += direction.normalized() * minf(direction.length(), delta * 1.05)
+            person.rotation.y = atan2(direction.x, direction.z)
+
+
+func _on_player_collision(body: Node) -> void:
+    if body == null or body == player_car:
+        return
+    var speed := player_car.linear_velocity.length()
+    if speed < 4.0 or Time.get_ticks_msec() * 0.001 - last_collision_time < 0.7:
+        return
+    last_collision_time = Time.get_ticks_msec() * 0.001
+    _apply_vehicle_damage(speed)
+
+
+func _on_traffic_hit(body: Node3D, npc: Node3D) -> void:
+    if body != player_car or npc == null:
+        return
+    var speed := player_car.linear_velocity.length()
+    if speed < 3.0:
+        return
+    var away := (player_car.global_position - npc.global_position).normalized()
+    player_car.linear_velocity = player_car.linear_velocity * 0.48 + away * minf(speed * 0.25, 5.0)
+    _apply_vehicle_damage(speed)
+
+
+func _apply_vehicle_damage(speed: float) -> void:
+    if speed < 5.0:
+        return
+    damage_level = mini(damage_level + 1, 4)
+    var hood := player_car.get_node_or_null("Hood") as Node3D
+    var bumper := player_car.get_node_or_null("Bumper") as Node3D
+    if hood != null:
+        hood.position.y = 0.76 - float(damage_level) * 0.035
+        hood.rotation.x = float(damage_level) * 0.018
+    if bumper != null:
+        bumper.position.y = 0.34 - float(damage_level) * 0.025
+    player_car.linear_velocity *= 0.72
+    if status_label != null:
+        status_label.text = "ГРОЗНЫЙ  •  повреждения: %d/4" % damage_level
+
 
 func _respawn_vehicle() -> void:
     if player_car == null:
@@ -1267,3 +1480,15 @@ func _respawn_vehicle() -> void:
     player_car.engine_force = 0.0
     player_car.brake = 0.0
     player_car.sleeping = false
+    damage_level = 0
+    var hood := player_car.get_node_or_null("Hood") as Node3D
+    if hood != null:
+        hood.position = Vector3(0, 0.76, 1.32)
+        hood.rotation = Vector3.ZERO
+    var bumper := player_car.get_node_or_null("Bumper") as Node3D
+    if bumper != null:
+        bumper.position.y = 0.34
+    if cockpit_camera != null:
+        cockpit_camera.current = camera_mode == 1
+    if follow_camera != null:
+        follow_camera.current = camera_mode == 0
