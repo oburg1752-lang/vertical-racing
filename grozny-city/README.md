@@ -9,9 +9,12 @@ A mobile-first free-driving prototype centered on the Heart of Chechnya Mosque i
 - The city geometry is generated from real OpenStreetMap ways: mapped roads and building footprints, plus mapped parks/green areas/trees/streetlights where present.
 - Road widths vary by OSM road class. Building outlines follow mapped polygons; heights use OSM height/levels tags when available and conservative estimates otherwise.
 - Mapped buildings now receive solid collision shapes so the car cannot pass through their footprints.
-- A simple procedural mosque landmark is included at the map origin. It is a visual approximation, not a photogrammetric copy.
-- Mobile controls: left/right steering, brake and accelerator. Keyboard: WASD/arrows, Space brake, R reset.
-- The street-photo website button and its API request have been removed from the game UI.
+- A detailed procedural Heart of Chechnya landmark is included at the map origin, with a central dome, four minarets, facade bays and courtyard. It remains a hand-built approximation, not a photogrammetric copy.
+- Mobile controls: left/right steering, reverse and accelerator. Keyboard: WASD/arrows, S reverse, C camera switch, R reset.
+- Two switchable views: stable third-person chase camera and first-person cockpit camera.
+- Basic moving traffic vehicles follow mapped OSM road segments. Pedestrian figures move around the mosque-side blocks.
+- Collision response is implemented as an arcade approximation: traffic and pedestrians trigger speed/position reactions; hard impacts reduce speed and apply visible deformation to selected body parts.
+- The street-photo website button and its API request are not present.
 
 ## Data source and loading
 
@@ -34,8 +37,10 @@ The current project does **not** ship with a pre-downloaded offline Grozny datas
 - OSM does not guarantee every building, road, tree, streetlight, driveway or parking space is mapped.
 - Multipolygon building relations and complex roof geometry are not yet reconstructed.
 - Facade windows and floor details are procedural approximations.
-- There is no traffic, pedestrian simulation, minimap, sound system, vehicle damage system or exported APK yet.
-- This commit has not been run in the Godot editor or tested on an Android device. It is a code update, not a verified release build.
+- Traffic and pedestrian behaviour is lightweight and procedural; it is not a full city traffic AI or pedestrian navigation system.
+- Damage is visual/arcade-level, not a deformable-body simulation. There is no finished engine/impact sound system or minimap.
+- No Android APK has been exported. The project still requires a Godot 4 Android export environment, matching export templates, Android SDK/JDK and a successful build.
+- This branch has not been run in the Godot editor or tested on an Android device. Godot is not installed in the current editing environment, so a clean parse/build cannot honestly be claimed.
 
 ## Attribution
 
