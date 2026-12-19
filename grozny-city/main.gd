@@ -556,8 +556,21 @@ func _physics_process(_delta: float) -> void:
     # VehicleBody3D's MODEL_FRONT is +Z; the hood, steering wheels and camera are aligned to it.
     var gas_input := maxf(Input.get_action_strength("accelerate"), 1.0 if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) else 0.0)
     var brake_input := maxf(Input.get_action_strength("brake"), 1.0 if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_SPACE) else 0.0)
-    player_car.engine_force = gas_input * 75.0
-    player_car.brake = brake_input * 32.0
+    # Arcade drive fallback: apply force directly to the chassis so the car can
+    # accelerate even if VehicleWheel3D raycasts fail to register ground contact.
+    player_car.engine_force = 0.0
+    player_car.brake = 0.0
+    var forward := player_car.global_transform.basis.z.normalized()
+    if gas_input > 0.0:
+        player_car.apply_central_force(forward * gas_input * 13500.0)
+    if brake_input > 0.0:
+        var horizontal_velocity := Vector3(player_car.linear_velocity.x, 0.0, player_car.linear_velocity.z)
+        if horizontal_velocity.length() > 0.15:
+            player_car.apply_central_force(-horizontal_velocity.normalized() * brake_input * 18000.0)
+    # Rotate the chassis directly as well; this keeps steering responsive on mobile.
+    var forward_speed := player_car.linear_velocity.dot(forward)
+    if absf(forward_speed) > 0.5:
+        player_car.apply_torque(Vector3.UP * steer * signf(forward_speed) * minf(absf(forward_speed), 18.0) * 650.0)
 
 func _setup_ui() -> void:
     var layer := CanvasLayer.new()
