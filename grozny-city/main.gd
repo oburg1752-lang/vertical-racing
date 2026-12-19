@@ -19,7 +19,6 @@ var fallback_ground: MeshInstance3D
 var follow_camera: Camera3D
 var osm_query := ""
 var osm_server_index := 0
-var street_photo_count := -1
 
 func _ready() -> void:
     _setup_environment()
@@ -30,7 +29,6 @@ func _ready() -> void:
     _setup_ui()
     _make_fallback_city()
     _load_city_data()
-    _load_kartaview_data()
 
 func _setup_environment() -> void:
     var env := WorldEnvironment.new()
@@ -52,7 +50,7 @@ func _setup_environment() -> void:
 
 
 func _make_fallback_city() -> void:
-    # Visible offline test district: ground, intersecting roads and simple buildings.
+    # Neutral base plane only. Do not invent fake blocks: the visible city must come from OSM.
     var ground_body := StaticBody3D.new()
     ground_body.name = "Fallback_Ground"
     var ground_shape := CollisionShape3D.new()
@@ -64,65 +62,19 @@ func _make_fallback_city() -> void:
     map_root.add_child(ground_body)
 
     var ground := MeshInstance3D.new()
+    ground.name = "Fallback_Ground_Visual"
     var ground_mesh := BoxMesh.new()
     ground_mesh.size = Vector3(1000.0, 0.5, 1000.0)
     ground.mesh = ground_mesh
     ground.position.y = -0.25
     var ground_mat := StandardMaterial3D.new()
-    ground_mat.albedo_color = Color(0.24, 0.32, 0.22)
+    ground_mat.albedo_color = Color(0.39, 0.39, 0.36)
+    ground_mat.roughness = 1.0
     ground.material_override = ground_mat
     fallback_ground = ground
     map_root.add_child(ground)
 
-    _add_fallback_box("Fallback_Road_NS", Vector3(13.0, 0.08, 700.0), Vector3(8.0, 0.0, 0.0), Color(0.10, 0.11, 0.12))
-    _add_fallback_box("Fallback_Road_EW", Vector3(700.0, 0.08, 13.0), Vector3(0.0, 0.01, 8.0), Color(0.10, 0.11, 0.12))
-    _add_fallback_box("Fallback_Road_Parallel", Vector3(10.0, 0.08, 700.0), Vector3(48.0, 0.01, 0.0), Color(0.10, 0.11, 0.12))
-    _add_fallback_box("Fallback_Road_Cross", Vector3(700.0, 0.08, 10.0), Vector3(0.0, 0.01, 48.0), Color(0.10, 0.11, 0.12))
-
-    var building_positions := [
-        Vector3(-18, 5, -18), Vector3(30, 7, -18), Vector3(-18, 4, 30),
-        Vector3(30, 6, 30), Vector3(68, 5, -18), Vector3(68, 8, 30),
-        Vector3(-18, 6, 68), Vector3(30, 5, 68), Vector3(68, 4, 68)
-    ]
-    # Sidewalks and lane markings give the test district a readable street layout.
-    _add_fallback_box("Sidewalk_North", Vector3(700.0, 0.16, 3.0), Vector3(0.0, 0.12, 16.0), Color(0.48, 0.48, 0.45))
-    _add_fallback_box("Sidewalk_South", Vector3(700.0, 0.16, 3.0), Vector3(0.0, 0.12, 0.0), Color(0.48, 0.48, 0.45))
-    for mark in range(-16, 17):
-        _add_fallback_box("Lane_Dash_%d" % mark, Vector3(0.22, 0.035, 4.0), Vector3(8.0, 0.065, float(mark) * 12.0), Color(0.88, 0.82, 0.58))
-
-    for i in range(building_positions.size()):
-        var center: Vector3 = building_positions[i]
-        var size := Vector3(17.0 + float(i % 3) * 3.0, center.y * 2.0, 15.0 + float(i % 2) * 4.0)
-        var facade: Color = [Color(0.70, 0.62, 0.49), Color(0.60, 0.65, 0.66), Color(0.76, 0.72, 0.62)][i % 3]
-        _add_fallback_box("Fallback_Building_%d" % i, size, center, facade)
-        _add_fallback_box("Building_Roof_%d" % i, Vector3(size.x + 0.5, 0.35, size.z + 0.5), center + Vector3(0, size.y * 0.5 + 0.18, 0), Color(0.32, 0.34, 0.35))
-        # Repeated dark window strips and light floor bands make facades less toy-like.
-        var floors := int(center.y * 2.0 / 3.0)
-        for floor_index in range(floors):
-            var y: float = center.y - size.y * 0.5 + 1.6 + float(floor_index) * 3.0
-            for side in [-1.0, 1.0]:
-                _add_fallback_box("Window_%d_%d_%d" % [i, floor_index, int(side)], Vector3(size.x * 0.28, 1.15, 0.10), center + Vector3(side * size.x * 0.28, y, -size.z * 0.5 - 0.06), Color(0.10, 0.20, 0.27))
-                _add_fallback_box("WindowSide_%d_%d_%d" % [i, floor_index, int(side)], Vector3(0.10, 1.15, size.z * 0.25), center + Vector3(-size.x * 0.5 - 0.06, y, side * size.z * 0.25), Color(0.10, 0.20, 0.27))
-            _add_fallback_box("Floor_Band_%d_%d" % [i, floor_index], Vector3(size.x + 0.12, 0.13, size.z + 0.12), center + Vector3(0, y - 1.0, 0), Color(0.82, 0.78, 0.68))
-
-    # Simple stylized trees and streetlights along the blocks.
-    for i in range(8):
-        var x := -34.0 + float(i) * 17.0
-        _add_fallback_box("Tree_Trunk_%d" % i, Vector3(0.55, 3.0, 0.55), Vector3(x, 1.5, 20.0), Color(0.28, 0.18, 0.10))
-        var crown := MeshInstance3D.new()
-        var crown_mesh := SphereMesh.new()
-        crown_mesh.radius = 2.1
-        crown_mesh.height = 4.2
-        crown.mesh = crown_mesh
-        crown.position = Vector3(x, 4.2, 20.0)
-        var crown_mat := StandardMaterial3D.new()
-        crown_mat.albedo_color = Color(0.13, 0.34, 0.18)
-        crown.material_override = crown_mat
-        map_root.add_child(crown)
-        _add_fallback_box("Lamp_Post_%d" % i, Vector3(0.16, 5.2, 0.16), Vector3(x + 5.0, 2.6, 14.0), Color(0.16, 0.17, 0.18))
-        _add_fallback_box("Lamp_Head_%d" % i, Vector3(0.8, 0.18, 0.35), Vector3(x + 5.0, 5.25, 14.0), Color(0.92, 0.82, 0.56))
-
-    # A collision shape prevents the vehicle from falling through the scene.
+    # Vehicle chassis collider.
     var chassis_shape := CollisionShape3D.new()
     var chassis_box := BoxShape3D.new()
     chassis_box.size = Vector3(1.7, 0.55, 3.9)
@@ -243,12 +195,13 @@ func _load_city_data() -> void:
     var lon_scale := DEG_LAT * cos(deg_to_rad(CENTER.y))
     var west := CENTER.x - MAP_HALF_SIZE_M / lon_scale
     var east := CENTER.x + MAP_HALF_SIZE_M / lon_scale
-    # A true 1,000 m x 1,000 m bounding square. Include mapped roads and building footprints.
-    osm_query = "[out:json][timeout:90];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f);way[leisure](%.7f,%.7f,%.7f,%.7f);way[landuse](%.7f,%.7f,%.7f,%.7f);way[natural](%.7f,%.7f,%.7f,%.7f);way[amenity](%.7f,%.7f,%.7f,%.7f);way[man_made](%.7f,%.7f,%.7f,%.7f);node[amenity](%.7f,%.7f,%.7f,%.7f);node[shop](%.7f,%.7f,%.7f,%.7f);node[highway=street_lamp](%.7f,%.7f,%.7f,%.7f);node[natural=tree](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east]
+    # Keep the query focused on drivable streets, building footprints and essential green features.
+    # This is much lighter than requesting every amenity/shop polygon in the same response.
+    osm_query = "[out:json][timeout:180];(way[highway](%.7f,%.7f,%.7f,%.7f);way[building](%.7f,%.7f,%.7f,%.7f);way[leisure](%.7f,%.7f,%.7f,%.7f);way[landuse](%.7f,%.7f,%.7f,%.7f);way[natural](%.7f,%.7f,%.7f,%.7f);node[highway=street_lamp](%.7f,%.7f,%.7f,%.7f);node[natural=tree](%.7f,%.7f,%.7f,%.7f););out body;>;out skel qt;" % [south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east, south, west, north, east]
     osm_server_index = 0
     var http := HTTPRequest.new()
     http.name = "OSM_HTTP_Request"
-    http.timeout = 120.0
+    http.timeout = 210.0
     http.accept_gzip = true
     add_child(http)
     http.request_completed.connect(_on_osm_loaded.bind(http))
@@ -348,48 +301,10 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
         )
 
     status_label.text = "Грозный • квадрат 1×1 км • дорог: %d • зданий: %d" % [road_count, building_count]
-    if street_photo_count >= 0:
-        status_label.text += " • уличных фото KartaView: %d" % street_photo_count
     http.queue_free()
 
 
-func _load_kartaview_data() -> void:
-    # KartaView exposes public geotagged street imagery metadata. This checks coverage
-    # around the map centre; imagery is not silently copied into the game.
-    var http := HTTPRequest.new()
-    http.name = "KartaView_Coverage_Request"
-    http.timeout = 35.0
-    http.accept_gzip = true
-    add_child(http)
-    http.request_completed.connect(_on_kartaview_loaded.bind(http))
-    var url := "https://api.kartaview.org/2.0/photo/?lat=%.5f&lng=%.5f&radius=700&zoomLevel=16&join=sequence&orderBy=id&orderDirection=desc" % [CENTER.y, CENTER.x]
-    var err := http.request(url, PackedStringArray(["User-Agent: GroznyCity/1.0"]))
-    if err != OK:
-        street_photo_count = -1
 
-func _on_kartaview_loaded(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
-    http.queue_free()
-    if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-        street_photo_count = -1
-        return
-    var parsed = JSON.parse_string(body.get_string_from_utf8())
-    if typeof(parsed) != TYPE_DICTIONARY:
-        street_photo_count = -1
-        return
-    var result_data: Variant = parsed.get("result", {})
-    if typeof(result_data) != TYPE_DICTIONARY:
-        street_photo_count = -1
-        return
-    var photos: Variant = result_data.get("data", [])
-    if typeof(photos) != TYPE_ARRAY:
-        street_photo_count = -1
-        return
-    street_photo_count = photos.size()
-    if status_label != null:
-        var coverage_text := "уличных фото KartaView: %d" % street_photo_count
-        if street_photo_count == 0:
-            coverage_text = "KartaView: фото рядом не найдены"
-        status_label.text += " • " + coverage_text
 
 func _to_world(lonlat: Vector2) -> Vector3:
     var x := (lonlat.x - CENTER.x) * DEG_LAT * cos(deg_to_rad(CENTER.y))
@@ -738,6 +653,20 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
             map_root.add_child(roof)
     _add_building_windows(footprint, height, building.name)
 
+    # Solid convex collision prevents the car from driving through mapped buildings.
+    var collision_points := PackedVector3Array()
+    for p in footprint:
+        collision_points.append(Vector3(p.x, 0.0, p.y))
+        collision_points.append(Vector3(p.x, height, p.y))
+    var solid_shape := ConvexPolygonShape3D.new()
+    solid_shape.points = collision_points
+    var building_body := StaticBody3D.new()
+    building_body.name = "Building_Collision"
+    var building_collision := CollisionShape3D.new()
+    building_collision.shape = solid_shape
+    building_body.add_child(building_collision)
+    map_root.add_child(building_body)
+
 func _parse_osm_number(value: Variant) -> float:
     var source := str(value).strip_edges()
     var regex := RegEx.new()
@@ -993,7 +922,6 @@ func _setup_ui() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
 
-    # Controls need a Control parent so their anchors are measured against the screen.
     var ui_root := Control.new()
     ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1001,46 +929,40 @@ func _setup_ui() -> void:
 
     var panel := PanelContainer.new()
     panel.anchor_left = 0.02
-    panel.anchor_top = 0.025
-    panel.anchor_right = 0.62
-    panel.anchor_bottom = 0.12
+    panel.anchor_top = 0.02
+    panel.anchor_right = 0.66
+    panel.anchor_bottom = 0.105
     ui_root.add_child(panel)
+
     status_label = Label.new()
-    status_label.text = "GROZNY CITY • запуск…"
+    status_label.text = "ГРОЗНЫЙ • загрузка города…"
+    status_label.add_theme_font_size_override("font_size", 15)
     panel.add_child(status_label)
 
     var attribution := Label.new()
-    attribution.text = "Карта: © OpenStreetMap contributors • Уличные фото: KartaView (CC BY-SA 4.0)"
+    attribution.text = "© OpenStreetMap contributors"
     attribution.anchor_left = 0.02
-    attribution.anchor_top = 0.125
-    attribution.anchor_right = 0.62
-    attribution.anchor_bottom = 0.17
-    attribution.add_theme_font_size_override("font_size", 11)
+    attribution.anchor_top = 0.11
+    attribution.anchor_right = 0.42
+    attribution.anchor_bottom = 0.145
+    attribution.add_theme_font_size_override("font_size", 10)
     ui_root.add_child(attribution)
 
     var restart_button := Button.new()
-    restart_button.text = "↻ ЗАНОВО"
-    restart_button.anchor_left = 0.82
-    restart_button.anchor_top = 0.025
+    restart_button.text = "↻"
+    restart_button.tooltip_text = "Вернуться к мечети"
+    restart_button.anchor_left = 0.91
+    restart_button.anchor_top = 0.02
     restart_button.anchor_right = 0.98
-    restart_button.anchor_bottom = 0.12
+    restart_button.anchor_bottom = 0.105
     restart_button.pressed.connect(_respawn_vehicle)
     ui_root.add_child(restart_button)
 
-    var panoramas_button := Button.new()
-    panoramas_button.text = "УЛИЧНЫЕ ФОТО"
-    panoramas_button.anchor_left = 0.64
-    panoramas_button.anchor_top = 0.14
-    panoramas_button.anchor_right = 0.84
-    panoramas_button.anchor_bottom = 0.22
-    panoramas_button.pressed.connect(func(): OS.shell_open("https://kartaview.org/map/@45.69394,43.31770,16z"))
-    ui_root.add_child(panoramas_button)
-
-    # Racing-game layout: steering on the lower left, pedals on the lower right.
-    _add_hold_button(ui_root, "◀", "steer_left", 0.025, 0.79, 0.135, 0.97)
-    _add_hold_button(ui_root, "▶", "steer_right", 0.145, 0.79, 0.255, 0.97)
-    _add_hold_button(ui_root, "ТОРМОЗ", "brake", 0.715, 0.81, 0.835, 0.97)
-    _add_hold_button(ui_root, "ГАЗ", "accelerate", 0.85, 0.76, 0.98, 0.97)
+    # Mobile driving controls.
+    _add_hold_button(ui_root, "◀", "steer_left", 0.025, 0.80, 0.135, 0.97)
+    _add_hold_button(ui_root, "▶", "steer_right", 0.145, 0.80, 0.255, 0.97)
+    _add_hold_button(ui_root, "ТОРМОЗ", "brake", 0.715, 0.82, 0.835, 0.97)
+    _add_hold_button(ui_root, "ГАЗ", "accelerate", 0.85, 0.77, 0.98, 0.97)
 
 func _add_hold_button(parent: Control, caption: String, action: String, left: float, top: float, right: float, bottom: float) -> void:
     var button := Button.new()
