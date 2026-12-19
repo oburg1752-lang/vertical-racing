@@ -458,6 +458,7 @@ func _apply_osm_data(parsed: Dictionary) -> bool:
     if mapped_ways == 0:
         return false
 
+    featured_building_count = 0
     var nodes := {}
     var node_features: Array = []
     for item in elements:
@@ -709,6 +710,14 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     if footprint.size() > 2 and footprint[0].distance_to(footprint[footprint.size() - 1]) < 0.05:
         footprint.remove_at(footprint.size() - 1)
     if footprint.size() < 3:
+        return
+
+    # The detailed landmark model replaces the generic OSM extrusion of the mosque.
+    var footprint_center := Vector2.ZERO
+    for p in footprint:
+        footprint_center += p
+    footprint_center /= float(footprint.size())
+    if footprint_center.length() < 39.0:
         return
 
     # OSM measurements are often strings such as "12 m" or "4.5".
