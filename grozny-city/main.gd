@@ -11,6 +11,7 @@ const OVERPASS_SERVERS := [
     "https://overpass.private.coffee/api/interpreter"
 ]
 const DEG_LAT := 111320.0
+const OSM_CACHE_PATH := "user://grozny_city_osm_cache.json"
 
 var map_root: Node3D
 var status_label: Label
@@ -223,11 +224,24 @@ func _request_osm_server(http: HTTPRequest) -> void:
 func _try_next_osm_server(http: HTTPRequest, reason: String) -> void:
     if osm_server_index + 1 < OVERPASS_SERVERS.size():
         osm_server_index += 1
-        status_label.text = "Сервер OSM не ответил, пробую другой…"
+        status_label.text = "Пробую резервный сервер карты…"
         _request_osm_server(http)
-    else:
-        status_label.text = "OSM не загрузился: " + reason + ". Проверьте интернет и разрешение Internet в Android."
-        http.queue_free()
+        return
+
+    # Once a map has been downloaded successfully, keep a local copy for offline starts.
+    if FileAccess.file_exists(OSM_CACHE_PATH):
+        var cache_file := FileAccess.open(OSM_CACHE_PATH, FileAccess.READ)
+        if cache_file != null:
+            var cached_data = JSON.parse_string(cache_file.get_as_text())
+            cache_file.close()
+            if typeof(cached_data) == TYPE_DICTIONARY and _apply_osm_data(cached_data):
+                status_label.text = "ГРОЗНЫЙ  •  сохранённая карта загружена"
+                http.queue_free()
+                return
+
+    status_label.text = "Карта не загрузилась. Проверьте интернет и разрешение Internet."
+    http.queue_free()
+
 
 func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
     if result != HTTPRequest.RESULT_SUCCESS or code != 200:
@@ -240,54 +254,55 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
     var response_text := body.get_string_from_utf8()
     var parsed = JSON.parse_string(response_text)
     if typeof(parsed) != TYPE_DICTIONARY:
-        var parse_reason := "сервер вернул не JSON"
-        if response_text.strip_edges() != "":
-            parse_reason += ": " + response_text.strip_edges().substr(0, 140)
-        _try_next_osm_server(http, parse_reason)
+        _try_next_osm_server(http, "сервер вернул некорректный JSON")
         return
-
-    # Overpass can return HTTP 200 with a JSON "remark" instead of map data
-    # (for example, timeout or runtime error). Treat it as a failed server.
     if parsed.has("remark"):
-        _try_next_osm_server(http, "Overpass: " + str(parsed.get("remark", "ошибка обработки")).substr(0, 180))
+        _try_next_osm_server(http, "Overpass сообщил об ошибке")
         return
     if not parsed.has("elements") or typeof(parsed.get("elements")) != TYPE_ARRAY:
-        _try_next_osm_server(http, "в ответе нет списка объектов elements")
+        _try_next_osm_server(http, "в ответе нет объектов карты")
         return
-    if parsed.elements.is_empty():
-        _try_next_osm_server(http, "сервер вернул пустую карту")
+    if not _apply_osm_data(parsed):
+        _try_next_osm_server(http, "в ответе нет дорог и контуров зданий")
         return
 
+    # Cache only a validated OSM response. It is stored inside the app's user data folder.
+    var cache_file := FileAccess.open(OSM_CACHE_PATH, FileAccess.WRITE)
+    if cache_file != null:
+        cache_file.store_string(response_text)
+        cache_file.close()
+    http.queue_free()
+
+
+func _apply_osm_data(parsed: Dictionary) -> bool:
+    var elements: Array = parsed.get("elements", [])
     var mapped_ways := 0
-    for candidate in parsed.elements:
+    for candidate in elements:
         if candidate.get("type", "") == "way":
             var candidate_tags: Dictionary = candidate.get("tags", {})
             if candidate_tags.has("highway") or candidate_tags.has("building"):
                 mapped_ways += 1
     if mapped_ways == 0:
-        _try_next_osm_server(http, "в ответе нет дорог и контуров зданий")
-        return
+        return false
 
     var nodes := {}
     var node_features: Array = []
-    for item in parsed.elements:
+    for item in elements:
         if item.get("type", "") == "node":
             nodes[item.get("id", 0)] = Vector2(float(item.get("lon", 0.0)), float(item.get("lat", 0.0)))
             if item.has("tags"):
                 node_features.append(item)
 
-    # Remove the offline sample blocks once real OSM data is available; keep the ground.
+    # Clear previous generated OSM geometry before rebuilding from a newer response.
     for child in map_root.get_children():
-        # Keep BOTH the visible ground and its StaticBody collision. Removing the
-        # collision when OSM arrives made the vehicle fall through the map.
         if child == fallback_ground or child == player_car or child.name == "Fallback_Ground":
             continue
-        if child.name.begins_with("Fallback_") or child.name.begins_with("Sidewalk_") or child.name.begins_with("Lane_") or child.name.begins_with("Building_") or child.name.begins_with("Window") or child.name.begins_with("Floor_Band") or child.name.begins_with("Tree_") or child.name.begins_with("Lamp_"):
+        if child.name.begins_with("Road_") or child.name.begins_with("OSM_") or child.name.begins_with("Building_") or child.name.begins_with("Facade_") or child.name.begins_with("Floor_Band") or child.name.begins_with("Window"):
             child.queue_free()
 
     var road_count := 0
     var building_count := 0
-    for item in parsed.elements:
+    for item in elements:
         if item.get("type", "") != "way" or not item.has("nodes"):
             continue
         var points: Array[Vector3] = []
@@ -301,7 +316,7 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
         elif tags.has("building") and points.size() >= 4:
             _make_building(points, tags)
             building_count += 1
-        elif points.size() >= 4 and (tags.has("leisure") or tags.has("landuse") or tags.has("natural") or tags.has("amenity") or tags.has("man_made")):
+        elif points.size() >= 4 and (tags.has("leisure") or tags.has("landuse") or tags.has("natural")):
             _make_city_area(points, tags)
 
     for node_feature in node_features:
@@ -311,9 +326,7 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
         )
 
     status_label.text = "ГРОЗНЫЙ  •  улиц: %d  •  зданий: %d" % [road_count, building_count]
-    http.queue_free()
-
-
+    return road_count > 0 and building_count > 0
 
 
 func _to_world(lonlat: Vector2) -> Vector3:
@@ -375,6 +388,7 @@ func _make_mapped_street_object(at: Vector3, tags: Dictionary) -> void:
     var kind := str(tags.get("natural", tags.get("highway", tags.get("amenity", tags.get("shop", "")))))
     if kind == "tree":
         var trunk := MeshInstance3D.new()
+        trunk.name = "OSM_Tree_Trunk"
         var trunk_mesh := CylinderMesh.new()
         trunk_mesh.top_radius = 0.13
         trunk_mesh.bottom_radius = 0.20
@@ -386,6 +400,7 @@ func _make_mapped_street_object(at: Vector3, tags: Dictionary) -> void:
         trunk.material_override = trunk_mat
         map_root.add_child(trunk)
         var crown := MeshInstance3D.new()
+        crown.name = "OSM_Tree_Crown"
         var crown_mesh := SphereMesh.new()
         crown_mesh.radius = 1.45
         crown_mesh.height = 2.9
@@ -397,6 +412,7 @@ func _make_mapped_street_object(at: Vector3, tags: Dictionary) -> void:
         map_root.add_child(crown)
     elif kind == "street_lamp":
         var pole := MeshInstance3D.new()
+        pole.name = "OSM_Street_Lamp_Pole"
         var pole_mesh := CylinderMesh.new()
         pole_mesh.top_radius = 0.055
         pole_mesh.bottom_radius = 0.085
@@ -408,6 +424,7 @@ func _make_mapped_street_object(at: Vector3, tags: Dictionary) -> void:
         pole.material_override = pole_mat
         map_root.add_child(pole)
         var head := MeshInstance3D.new()
+        head.name = "OSM_Street_Lamp_Head"
         var head_mesh := BoxMesh.new()
         head_mesh.size = Vector3(0.75, 0.16, 0.28)
         head.mesh = head_mesh
