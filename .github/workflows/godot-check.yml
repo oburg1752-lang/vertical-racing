@@ -24,6 +24,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Parse and import Godot project
         run: godot --headless --path grozny-city --editor --quit
+      - name: Configure Android export environment
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          cp -a /root/.local/share/godot/export_templates/4.4.1.stable "$HOME/.local/share/godot/export_templates/"
+          cp /root/.config/godot/editor_settings-4.4.tres "$HOME/.config/godot/"
+          test -f /root/debug.keystore
+          test -x /usr/lib/jvm/java-17-openjdk-amd64/bin/java
+          test -d /usr/lib/android-sdk
       - name: Export Android APK
         run: |
           mkdir -p build
