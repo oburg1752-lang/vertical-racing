@@ -15,11 +15,11 @@ A mobile-first free-driving prototype centered on the Heart of Chechnya Mosque i
 
 ## Data source and loading
 
-The game requests the local map area from public OpenStreetMap Overpass servers at runtime. The query is intentionally limited to roads, buildings and a small set of useful city features to reduce timeouts on mobile connections. It retries alternate Overpass servers when a response is invalid, times out, or contains no road/building ways.
+The game requests the local map area from public OpenStreetMap Overpass servers at runtime. The query is intentionally limited to roads, buildings and a small set of useful city features to reduce timeouts on mobile connections. It retries alternate Overpass servers when a response is invalid, times out, or contains no roads. After the first successful download, the validated response is cached in the app's `user://` data folder and can be reused when the network is unavailable.
 
 OpenStreetMap is community-maintained. Completeness varies by block: a missing building in OSM cannot be reconstructed from this data alone. Most buildings do not have exact facade colours, roof materials or heights, so those properties are approximated when tags are absent.
 
-The current project does **not** contain a bundled offline Grozny dataset. A working internet connection and Android Internet permission are required for the real OSM city to load. If all Overpass services are unreachable, the scene keeps a neutral ground plane and mosque landmark rather than displaying a fabricated sample neighbourhood.
+The current project does **not** ship with a pre-downloaded offline Grozny dataset; the first successful map load is required to create the local cache. A working internet connection and Android Internet permission are required for the real OSM city to load. If all Overpass services are unreachable, the scene keeps a neutral ground plane and mosque landmark rather than displaying a fabricated sample neighbourhood.
 
 ## Driving and collision
 
