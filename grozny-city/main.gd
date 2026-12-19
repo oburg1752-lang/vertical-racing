@@ -88,63 +88,155 @@ func _make_fallback_city() -> void:
     _make_mosque_landmark()
 
 func _make_mosque_landmark() -> void:
-    # Stylized landmark at the exact OSM coordinates used as the map origin.
+    # Detailed procedural landmark inspired by the real Ottoman-style mosque.
     var mosque := Node3D.new()
-    mosque.name = "Heart_of_Chechnya_Mosque"
+    mosque.name = "Heart_of_Chechnya_Detailed"
     map_root.add_child(mosque)
 
-    var stone := Color(0.78, 0.73, 0.62)
-    var trim := Color(0.91, 0.84, 0.68)
-    var dome_color := Color(0.30, 0.43, 0.53)
-    var gold := Color(0.78, 0.59, 0.24)
+    var travertine := Color(0.82, 0.78, 0.68)
+    var light_stone := Color(0.92, 0.88, 0.78)
+    var blue := Color(0.16, 0.29, 0.43)
+    var gold := Color(0.78, 0.59, 0.25)
+    var dark_glass := Color(0.12, 0.20, 0.25)
 
-    _add_car_box(mosque, "Mosque_Platform", Vector3(76.0, 0.8, 76.0), Vector3(0, 0.4, 0), trim, 0.1)
-    _add_car_box(mosque, "Mosque_Main_Hall", Vector3(66.0, 18.0, 66.0), Vector3(0, 9.8, 0), stone, 0.0)
-    _add_car_box(mosque, "Mosque_Entrance", Vector3(20.0, 12.0, 7.0), Vector3(0, 6.8, 36.0), trim, 0.0)
+    # Broad raised platform and main prayer hall.
+    _add_car_box(mosque, "Marble_Plaza_Base", Vector3(82, 0.8, 82), Vector3(0, 0.4, 0), light_stone, 0.05)
+    _add_car_box(mosque, "Main_Prayer_Hall", Vector3(58, 18, 58), Vector3(0, 9.8, 0), travertine, 0.0)
+    _add_car_box(mosque, "Lower_Facade_Course", Vector3(62, 1.0, 62), Vector3(0, 1.0, 0), light_stone, 0.0)
+    _add_car_box(mosque, "Upper_Cornice", Vector3(60, 0.8, 60), Vector3(0, 18.8, 0), light_stone, 0.0)
 
-    var dome := MeshInstance3D.new()
-    var dome_mesh := SphereMesh.new()
-    dome_mesh.radius = 15.0
-    dome_mesh.height = 26.0
-    dome.mesh = dome_mesh
-    dome.position = Vector3(0, 22.0, 0)
-    dome.scale = Vector3(1.0, 1.0, 1.0)
-    var dome_mat := StandardMaterial3D.new()
-    dome_mat.albedo_color = dome_color
-    dome_mat.metallic = 0.22
-    dome_mat.roughness = 0.32
-    dome.material_override = dome_mat
-    mosque.add_child(dome)
+    # Four-sided arcade: slender columns and pointed-looking arch crowns.
+    for side in range(4):
+        for i in range(7):
+            var offset := -22.0 + float(i) * 7.3
+            var pos := Vector3(offset, 0.0, -30.0) if side == 0 else Vector3(offset, 0.0, 30.0) if side == 1 else Vector3(-30.0, 0.0, offset) if side == 2 else Vector3(30.0, 0.0, offset)
+            var pillar := MeshInstance3D.new()
+            var pillar_mesh := CylinderMesh.new()
+            pillar_mesh.top_radius = 0.42
+            pillar_mesh.bottom_radius = 0.58
+            pillar_mesh.height = 10.5
+            pillar.mesh = pillar_mesh
+            pillar.position = pos + Vector3.UP * 5.25
+            var pillar_mat := StandardMaterial3D.new()
+            pillar_mat.albedo_color = light_stone
+            pillar_mat.roughness = 0.78
+            pillar.material_override = pillar_mat
+            mosque.add_child(pillar)
+            var capital := MeshInstance3D.new()
+            var cap_mesh := CylinderMesh.new()
+            cap_mesh.top_radius = 0.78
+            cap_mesh.bottom_radius = 0.62
+            cap_mesh.height = 0.55
+            capital.mesh = cap_mesh
+            capital.position = pos + Vector3.UP * 10.55
+            capital.material_override = pillar_mat
+            mosque.add_child(capital)
 
+    # Main ribbed blue dome and four smaller roof domes.
+    _add_mosque_dome(mosque, Vector3(0, 24.0, 0), 16.0, 15.0, blue, gold)
+    for x in [-17.0, 17.0]:
+        for z in [-17.0, 17.0]:
+            _add_mosque_dome(mosque, Vector3(x, 19.5, z), 5.2, 5.8, blue.lightened(0.12), gold)
+
+    # Tall arched window panels on all four elevations.
+    for side in range(4):
+        for i in range(5):
+            var offset := -18.0 + float(i) * 9.0
+            var panel := MeshInstance3D.new()
+            var panel_mesh := BoxMesh.new()
+            panel_mesh.size = Vector3(2.8, 7.0, 0.22) if side < 2 else Vector3(0.22, 7.0, 2.8)
+            panel.mesh = panel_mesh
+            panel.position = Vector3(offset, 10.0, -29.15) if side == 0 else Vector3(offset, 10.0, 29.15) if side == 1 else Vector3(-29.15, 10.0, offset) if side == 2 else Vector3(29.15, 10.0, offset)
+            var glass_mat := StandardMaterial3D.new()
+            glass_mat.albedo_color = dark_glass
+            glass_mat.metallic = 0.18
+            glass_mat.roughness = 0.24
+            panel.material_override = glass_mat
+            mosque.add_child(panel)
+
+    # Main entrance portal and decorative layered arch.
+    _add_car_box(mosque, "Grand_Entrance_Portal", Vector3(18, 13, 1.0), Vector3(0, 7.0, 29.8), light_stone, 0.0)
+    _add_car_box(mosque, "Entrance_Door", Vector3(7.0, 8.0, 0.25), Vector3(0, 4.8, 30.45), Color(0.20, 0.16, 0.12), 0.15)
+    _add_car_box(mosque, "Entrance_Gold_Frame", Vector3(8.0, 0.32, 0.18), Vector3(0, 9.0, 30.62), gold, 0.55)
+
+    # Four 62-metre minarets, each with three balconies and a blue crown.
+    for x in [-36.0, 36.0]:
+        for z in [-36.0, 36.0]:
+            _add_mosque_minaret(mosque, x, z, travertine, gold)
+
+    # Low perimeter wall and courtyard corner lanterns.
     for x in [-39.0, 39.0]:
-        for z in [-39.0, 39.0]:
-            _add_mosque_minaret(mosque, x, z, stone, gold)
+        _add_car_box(mosque, "Courtyard_Wall", Vector3(0.45, 1.2, 78), Vector3(x, 1.0, 0), light_stone, 0.0)
+    for z in [-39.0, 39.0]:
+        _add_car_box(mosque, "Courtyard_Wall", Vector3(78, 1.2, 0.45), Vector3(0, 1.0, z), light_stone, 0.0)
 
     var mosque_body := StaticBody3D.new()
     mosque_body.name = "Mosque_Collision"
     var hall_collision := CollisionShape3D.new()
     var hall_shape := BoxShape3D.new()
-    hall_shape.size = Vector3(66.0, 18.0, 66.0)
+    hall_shape.size = Vector3(58, 18, 58)
     hall_collision.shape = hall_shape
     hall_collision.position = Vector3(0, 9.8, 0)
     mosque_body.add_child(hall_collision)
     mosque.add_child(mosque_body)
 
+
+func _add_mosque_dome(parent: Node3D, at: Vector3, radius: float, height: float, colour: Color, gold: Color) -> void:
+    var drum := MeshInstance3D.new()
+    var drum_mesh := CylinderMesh.new()
+    drum_mesh.top_radius = radius * 0.78
+    drum_mesh.bottom_radius = radius * 0.88
+    drum_mesh.height = 2.2
+    drum.mesh = drum_mesh
+    drum.position = at + Vector3.UP * 1.1
+    var stone_mat := StandardMaterial3D.new()
+    stone_mat.albedo_color = Color(0.88, 0.84, 0.75)
+    drum.material_override = stone_mat
+    parent.add_child(drum)
+
+    var dome := MeshInstance3D.new()
+    var dome_mesh := SphereMesh.new()
+    dome_mesh.radius = radius
+    dome_mesh.height = height
+    dome.mesh = dome_mesh
+    dome.position = at + Vector3.UP * (2.2 + height * 0.36)
+    dome.scale = Vector3(1.0, 0.78, 1.0)
+    var dome_mat := StandardMaterial3D.new()
+    dome_mat.albedo_color = colour
+    dome_mat.metallic = 0.18
+    dome_mat.roughness = 0.3
+    dome.material_override = dome_mat
+    parent.add_child(dome)
+
+    var finial := MeshInstance3D.new()
+    var finial_mesh := SphereMesh.new()
+    finial_mesh.radius = radius * 0.075
+    finial_mesh.height = radius * 0.16
+    finial.mesh = finial_mesh
+    finial.position = at + Vector3.UP * (height + 3.2)
+    var finial_mat := StandardMaterial3D.new()
+    finial_mat.albedo_color = gold
+    finial_mat.metallic = 0.72
+    finial_mat.roughness = 0.24
+    finial.material_override = finial_mat
+    parent.add_child(finial)
+
+
 func _add_mosque_minaret(parent: Node3D, x: float, z: float, stone: Color, gold: Color) -> void:
     var tower := MeshInstance3D.new()
     var tower_mesh := CylinderMesh.new()
     tower_mesh.top_radius = 0.42
-    tower_mesh.bottom_radius = 1.55
+    tower_mesh.bottom_radius = 1.65
     tower_mesh.height = 62.0
     tower.mesh = tower_mesh
     tower.position = Vector3(x, 31.0, z)
     var tower_mat := StandardMaterial3D.new()
     tower_mat.albedo_color = stone
-    tower_mat.roughness = 0.72
+    tower_mat.roughness = 0.68
     tower.material_override = tower_mat
     parent.add_child(tower)
 
-    for level in [18.0, 37.0, 53.0]:
+    for level in [17.0, 34.0, 49.0]:
         var balcony := MeshInstance3D.new()
         var balcony_mesh := CylinderMesh.new()
         balcony_mesh.top_radius = 2.0
@@ -154,24 +246,39 @@ func _add_mosque_minaret(parent: Node3D, x: float, z: float, stone: Color, gold:
         balcony.position = Vector3(x, level, z)
         var balcony_mat := StandardMaterial3D.new()
         balcony_mat.albedo_color = gold
+        balcony_mat.metallic = 0.28
         balcony.material_override = balcony_mat
         parent.add_child(balcony)
 
+    var crown := MeshInstance3D.new()
+    var crown_mesh := CylinderMesh.new()
+    crown_mesh.top_radius = 0.05
+    crown_mesh.bottom_radius = 0.78
+    crown_mesh.height = 5.0
+    crown.mesh = crown_mesh
+    crown.position = Vector3(x, 64.8, z)
+    var crown_mat := StandardMaterial3D.new()
+    crown_mat.albedo_color = Color(0.18, 0.31, 0.46)
+    crown_mat.metallic = 0.2
+    crown.material_override = crown_mat
+    parent.add_child(crown)
+
     var finial := MeshInstance3D.new()
     var finial_mesh := SphereMesh.new()
-    finial_mesh.radius = 0.7
-    finial_mesh.height = 1.4
+    finial_mesh.radius = 0.55
+    finial_mesh.height = 1.1
     finial.mesh = finial_mesh
-    finial.position = Vector3(x, 62.8, z)
+    finial.position = Vector3(x, 67.5, z)
     var finial_mat := StandardMaterial3D.new()
     finial_mat.albedo_color = gold
+    finial_mat.metallic = 0.7
     finial.material_override = finial_mat
     parent.add_child(finial)
 
     var tower_body := StaticBody3D.new()
     var tower_collision := CollisionShape3D.new()
     var tower_shape := CylinderShape3D.new()
-    tower_shape.radius = 1.55
+    tower_shape.radius = 1.65
     tower_shape.height = 62.0
     tower_collision.shape = tower_shape
     tower_collision.position = Vector3(x, 31.0, z)
@@ -699,6 +806,7 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
             roof.material_override = roof_mat
             map_root.add_child(roof)
     _add_building_windows(footprint, height, building.name)
+    _add_featured_building_details(footprint, height, colour_seed)
 
     # Solid convex collision prevents the car from driving through mapped buildings.
     var collision_points := PackedVector3Array()
@@ -713,6 +821,66 @@ func _make_building(points: Array[Vector3], tags: Dictionary) -> void:
     building_collision.shape = solid_shape
     building_body.add_child(building_collision)
     map_root.add_child(building_body)
+
+var featured_building_count := 0
+
+func _add_featured_building_details(footprint: PackedVector2Array, height: float, seed: int) -> void:
+    if featured_building_count >= 10 or height < 5.0:
+        return
+    var center := Vector2.ZERO
+    for point in footprint:
+        center += point
+    center /= float(footprint.size())
+    if center.length() > 260.0:
+        return
+    featured_building_count += 1
+
+    # Add a restrained entrance canopy and facade balconies to ten mapped buildings.
+    var min_x := footprint[0].x
+    var max_x := footprint[0].x
+    var min_z := footprint[0].y
+    var max_z := footprint[0].y
+    for point in footprint:
+        min_x = minf(min_x, point.x)
+        max_x = maxf(max_x, point.x)
+        min_z = minf(min_z, point.y)
+        max_z = maxf(max_z, point.y)
+    var width := max_x - min_x
+    var depth := max_z - min_z
+    var facade_z := max_z + 0.12 if absf(center.y - max_z) < absf(center.y - min_z) else min_z - 0.12
+    var balcony_count := clampi(int(width / 7.0), 1, 3)
+    for i in range(balcony_count):
+        var bx := lerpf(min_x + 1.8, max_x - 1.8, (float(i) + 1.0) / (float(balcony_count) + 1.0))
+        var balcony := MeshInstance3D.new()
+        var balcony_mesh := BoxMesh.new()
+        balcony_mesh.size = Vector3(2.2, 0.16, 0.85)
+        balcony.mesh = balcony_mesh
+        balcony.position = Vector3(bx, minf(height - 1.0, 3.4), facade_z)
+        var balcony_mat := StandardMaterial3D.new()
+        balcony_mat.albedo_color = Color(0.76, 0.73, 0.66) if seed % 2 == 0 else Color(0.42, 0.44, 0.43)
+        balcony_mat.roughness = 0.8
+        balcony.material_override = balcony_mat
+        map_root.add_child(balcony)
+        var rail := MeshInstance3D.new()
+        var rail_mesh := BoxMesh.new()
+        rail_mesh.size = Vector3(2.2, 0.55, 0.07)
+        rail.mesh = rail_mesh
+        rail.position = balcony.position + Vector3(0, 0.32, 0.36)
+        var rail_mat := StandardMaterial3D.new()
+        rail_mat.albedo_color = Color(0.24, 0.25, 0.25)
+        rail.material_override = rail_mat
+        map_root.add_child(rail)
+
+    var canopy := MeshInstance3D.new()
+    var canopy_mesh := BoxMesh.new()
+    canopy_mesh.size = Vector3(minf(width * 0.32, 5.0), 0.22, 1.0)
+    canopy.mesh = canopy_mesh
+    canopy.position = Vector3(center.x, 2.9, facade_z)
+    var canopy_mat := StandardMaterial3D.new()
+    canopy_mat.albedo_color = Color(0.24, 0.27, 0.29)
+    canopy_mat.metallic = 0.22
+    canopy.material_override = canopy_mat
+    map_root.add_child(canopy)
 
 func _parse_osm_number(value: Variant) -> float:
     var source := str(value).strip_edges()
