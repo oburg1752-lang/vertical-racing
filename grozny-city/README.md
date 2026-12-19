@@ -28,3 +28,12 @@ Open this folder as a project in Godot 4. For Android APK export, open Project >
 
 ## Current touch controls
 On-screen left/right steering, gas and brake buttons.
+
+## Street-level imagery research
+- Added a runtime KartaView public API coverage check around the Heart of Chechnya map centre (the API returns geotagged photo metadata and sequence information).
+- The game status reports the number of nearby KartaView photos when the API is reachable; the **УЛИЧНЫЕ ФОТО** button opens the corresponding KartaView map for visual inspection.
+- KartaView photos are published under CC BY-SA 4.0. Any imagery or adapted material actually included in a distributed game must carry the required attribution and comply with ShareAlike terms. This build checks coverage only; it does not yet download or embed panorama images as game textures.
+- Mapillary offers CC BY-SA imagery too, but its API access requires a configured access token for practical integration. No token or account credentials were supplied, so no private account connection was attempted.
+- Google Maps/Street View imagery is not extracted or redistributed as game assets. OSM geometry remains the primary source for roads and building footprints.
+- KartaView API documentation: https://kartaview.org/doc/photos and https://kartaview.org/terms
+- OpenStreetMap attribution/licence guidance: https://www.openstreetmap.org/copyright
