@@ -1067,6 +1067,8 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
     # Combine all windows into one mesh per building to avoid creating hundreds of nodes.
     var windows := SurfaceTool.new()
     windows.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var frames := SurfaceTool.new()
+    frames.begin(Mesh.PRIMITIVE_TRIANGLES)
     var center := Vector2.ZERO
     for point in footprint:
         center += point
@@ -1106,6 +1108,31 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
                 windows.add_vertex(p2)
                 windows.add_vertex(p3)
 
+                # Recessed-looking stone frame: four narrow borders and a projecting sill.
+                var frame_offset := outward * 0.075
+                var border := 0.085
+                var outer_left := left - along * border
+                var outer_right := right + along * border
+                var top_inner_left := p3 + frame_offset
+                var top_inner_right := Vector3(right.x, window_y + half_h, right.y) + frame_offset
+                var top_outer_left := top_inner_left + Vector3.UP * border
+                var top_outer_right := top_inner_right + Vector3.UP * border
+                _add_quad_to_tool(frames, top_inner_left, top_inner_right, top_outer_right, top_outer_left)
+                var bottom_inner_left := p0 + frame_offset
+                var bottom_inner_right := p1 + frame_offset
+                var bottom_outer_left := bottom_inner_left - Vector3.UP * border
+                var bottom_outer_right := bottom_inner_right - Vector3.UP * border
+                _add_quad_to_tool(frames, bottom_outer_left, bottom_outer_right, bottom_inner_right, bottom_inner_left)
+                var left_top := p3 + frame_offset
+                var left_bottom := p0 + frame_offset
+                _add_quad_to_tool(frames, left_top - along * border, left_top, left_bottom, left_bottom - along * border)
+                var right_top := top_inner_right
+                var right_bottom := p1 + frame_offset
+                _add_quad_to_tool(frames, right_top, right_top + along * border, right_bottom + along * border, right_bottom)
+                var sill_front_left := bottom_inner_left - Vector3.UP * 0.10 + frame_offset + outward * 0.10
+                var sill_front_right := bottom_inner_right - Vector3.UP * 0.10 + frame_offset + outward * 0.10
+                _add_quad_to_tool(frames, bottom_inner_left - Vector3.UP * 0.10, bottom_inner_right - Vector3.UP * 0.10, sill_front_right, sill_front_left)
+
     windows.generate_normals()
     var window_mesh := windows.commit()
     if window_mesh == null:
@@ -1120,6 +1147,27 @@ func _add_building_windows(footprint: PackedVector2Array, height: float, buildin
     glass.cull_mode = BaseMaterial3D.CULL_DISABLED
     window_node.material_override = glass
     map_root.add_child(window_node)
+
+    frames.generate_normals()
+    var frame_mesh := frames.commit()
+    if frame_mesh != null:
+        var frame_node := MeshInstance3D.new()
+        frame_node.name = building_name + "_Window_Frames"
+        frame_node.mesh = frame_mesh
+        var frame_mat := StandardMaterial3D.new()
+        frame_mat.albedo_color = Color(0.78, 0.73, 0.64)
+        frame_mat.roughness = 0.88
+        frame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        frame_node.material_override = frame_mat
+        map_root.add_child(frame_node)
+
+func _add_quad_to_tool(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+    tool.add_vertex(a)
+    tool.add_vertex(b)
+    tool.add_vertex(c)
+    tool.add_vertex(a)
+    tool.add_vertex(c)
+    tool.add_vertex(d)
 
 func _polygon_area(poly: PackedVector2Array) -> float:
     var area := 0.0
