@@ -279,19 +279,36 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
     if result != HTTPRequest.RESULT_SUCCESS or code != 200:
         var reason := "сетевая ошибка " + str(result) + ", HTTP " + str(code)
         if body.size() > 0:
-            reason += ": " + body.get_string_from_utf8().substr(0, 100)
+            reason += ": " + body.get_string_from_utf8().substr(0, 180)
         _try_next_osm_server(http, reason)
         return
-    var parsed = JSON.parse_string(body.get_string_from_utf8())
-    if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("elements"):
-        status_label.text = "Ошибка данных OpenStreetMap."
+
+    var response_text := body.get_string_from_utf8()
+    var parsed = JSON.parse_string(response_text)
+    if typeof(parsed) != TYPE_DICTIONARY:
+        var parse_reason := "сервер вернул не JSON"
+        if response_text.strip_edges() != "":
+            parse_reason += ": " + response_text.strip_edges().substr(0, 140)
+        _try_next_osm_server(http, parse_reason)
+        return
+
+    # Overpass can return HTTP 200 with a JSON "remark" instead of map data
+    # (for example, timeout or runtime error). Treat it as a failed server.
+    if parsed.has("remark"):
+        _try_next_osm_server(http, "Overpass: " + str(parsed.get("remark", "ошибка обработки")).substr(0, 180))
+        return
+    if not parsed.has("elements") or typeof(parsed.get("elements")) != TYPE_ARRAY:
+        _try_next_osm_server(http, "в ответе нет списка объектов elements")
+        return
+    if parsed.elements.is_empty():
+        _try_next_osm_server(http, "сервер вернул пустую карту")
         return
 
     var nodes := {}
     var node_features: Array = []
     for item in parsed.elements:
-        if item.type == "node":
-            nodes[item.id] = Vector2(item.lon, item.lat)
+        if item.get("type", "") == "node":
+            nodes[item.get("id", 0)] = Vector2(float(item.get("lon", 0.0)), float(item.get("lat", 0.0)))
             if item.has("tags"):
                 node_features.append(item)
 
@@ -307,7 +324,7 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
     var road_count := 0
     var building_count := 0
     for item in parsed.elements:
-        if item.type != "way" or not item.has("nodes"):
+        if item.get("type", "") != "way" or not item.has("nodes"):
             continue
         var points: Array[Vector3] = []
         for node_id in item.nodes:
@@ -324,11 +341,15 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
             _make_city_area(points, tags)
 
     for node_feature in node_features:
-        _make_mapped_street_object(_to_world(Vector2(node_feature.lon, node_feature.lat)), node_feature.get("tags", {}))
+        _make_mapped_street_object(
+            _to_world(Vector2(float(node_feature.get("lon", 0.0)), float(node_feature.get("lat", 0.0)))),
+            node_feature.get("tags", {})
+        )
 
     status_label.text = "Грозный • квадрат 1×1 км • дорог: %d • зданий: %d" % [road_count, building_count]
     if street_photo_count >= 0:
         status_label.text += " • уличных фото KartaView: %d" % street_photo_count
+    http.queue_free()
 
 
 func _load_kartaview_data() -> void:
