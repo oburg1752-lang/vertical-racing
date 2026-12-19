@@ -88,87 +88,88 @@ func _make_fallback_city() -> void:
     _make_mosque_landmark()
 
 func _make_mosque_landmark() -> void:
-    # Detailed procedural landmark inspired by the real Ottoman-style mosque.
+    # Landmark rebuilt around the published proportions of the real mosque:
+    # 16 m central dome diameter; four minarets about 63 m high.
     var mosque := Node3D.new()
-    mosque.name = "Heart_of_Chechnya_Detailed"
+    mosque.name = "Heart_of_Chechnya_Accurate"
     map_root.add_child(mosque)
 
-    var travertine := Color(0.82, 0.78, 0.68)
-    var light_stone := Color(0.92, 0.88, 0.78)
-    var blue := Color(0.16, 0.29, 0.43)
-    var gold := Color(0.78, 0.59, 0.25)
-    var dark_glass := Color(0.12, 0.20, 0.25)
+    var travertine := Color(0.78, 0.72, 0.60)
+    var ivory := Color(0.91, 0.86, 0.75)
+    var trim := Color(0.67, 0.58, 0.43)
+    var dome_blue := Color(0.30, 0.40, 0.49)
+    var glass := Color(0.055, 0.105, 0.14)
+    var gold := Color(0.72, 0.52, 0.22)
 
-    # Broad raised platform and main prayer hall.
-    _add_car_box(mosque, "Marble_Plaza_Base", Vector3(82, 0.8, 82), Vector3(0, 0.4, 0), light_stone, 0.05)
-    _add_car_box(mosque, "Main_Prayer_Hall", Vector3(58, 18, 58), Vector3(0, 9.8, 0), travertine, 0.0)
-    _add_car_box(mosque, "Lower_Facade_Course", Vector3(62, 1.0, 62), Vector3(0, 1.0, 0), light_stone, 0.0)
-    _add_car_box(mosque, "Upper_Cornice", Vector3(60, 0.8, 60), Vector3(0, 18.8, 0), light_stone, 0.0)
+    # Main rectangular prayer hall and layered Ottoman roof silhouette.
+    _add_car_box(mosque, "Mosque_Main_Hall", Vector3(58, 18, 58), Vector3(0, 9.0, 0), travertine, 0.0)
+    _add_car_box(mosque, "Lower_Stone_Base", Vector3(60, 1.2, 60), Vector3(0, 0.65, 0), ivory, 0.0)
+    _add_car_box(mosque, "Upper_Cornice", Vector3(59.2, 0.65, 59.2), Vector3(0, 18.1, 0), ivory, 0.0)
+    _add_car_box(mosque, "Roof_Parapet", Vector3(54, 0.65, 54), Vector3(0, 18.55, 0), trim, 0.0)
 
-    # Four-sided arcade: slender columns and pointed-looking arch crowns.
+    # Broad central drum and the unmistakable 16 m blue-grey main dome.
+    _add_mosque_dome(mosque, Vector3(0, 19.0, 0), 8.0, 13.0, dome_blue, gold)
+    # Smaller cascading domes around the central one, not four identical balls.
+    _add_mosque_dome(mosque, Vector3(-13.0, 18.7, 0), 4.4, 6.0, dome_blue.lightened(0.08), gold)
+    _add_mosque_dome(mosque, Vector3(13.0, 18.7, 0), 4.4, 6.0, dome_blue.lightened(0.08), gold)
+    _add_mosque_dome(mosque, Vector3(0, 18.7, -13.0), 4.4, 6.0, dome_blue.lightened(0.08), gold)
+    _add_mosque_dome(mosque, Vector3(0, 18.7, 13.0), 4.4, 6.0, dome_blue.lightened(0.08), gold)
+    for x in [-21.0, 21.0]:
+        for z in [-21.0, 21.0]:
+            _add_mosque_dome(mosque, Vector3(x, 18.7, z), 2.5, 3.8, dome_blue, gold)
+
+    # Symmetrical travertine facade: pilasters, recessed dark arched-window panels,
+    # repeated bays and horizontal stone mouldings on all four sides.
     for side in range(4):
         for i in range(7):
-            var offset := -22.0 + float(i) * 7.3
-            var pos := Vector3(offset, 0.0, -30.0) if side == 0 else Vector3(offset, 0.0, 30.0) if side == 1 else Vector3(-30.0, 0.0, offset) if side == 2 else Vector3(30.0, 0.0, offset)
-            var pillar := MeshInstance3D.new()
-            var pillar_mesh := CylinderMesh.new()
-            pillar_mesh.top_radius = 0.42
-            pillar_mesh.bottom_radius = 0.58
-            pillar_mesh.height = 10.5
-            pillar.mesh = pillar_mesh
-            pillar.position = pos + Vector3.UP * 5.25
-            var pillar_mat := StandardMaterial3D.new()
-            pillar_mat.albedo_color = light_stone
-            pillar_mat.roughness = 0.78
-            pillar.material_override = pillar_mat
-            mosque.add_child(pillar)
-            var capital := MeshInstance3D.new()
-            var cap_mesh := CylinderMesh.new()
-            cap_mesh.top_radius = 0.78
-            cap_mesh.bottom_radius = 0.62
-            cap_mesh.height = 0.55
-            capital.mesh = cap_mesh
-            capital.position = pos + Vector3.UP * 10.55
-            capital.material_override = pillar_mat
-            mosque.add_child(capital)
+            var offset := -22.0 + float(i) * 7.33
+            var front_pos := Vector3(offset, 0.0, -29.25) if side == 0 else Vector3(offset, 0.0, 29.25) if side == 1 else Vector3(-29.25, 0.0, offset) if side == 2 else Vector3(29.25, 0.0, offset)
+            var pilaster := MeshInstance3D.new()
+            var pilaster_mesh := BoxMesh.new()
+            pilaster_mesh.size = Vector3(0.62, 15.8, 0.72) if side < 2 else Vector3(0.72, 15.8, 0.62)
+            pilaster.mesh = pilaster_mesh
+            pilaster.position = front_pos + Vector3.UP * 9.0
+            var stone_mat := StandardMaterial3D.new()
+            stone_mat.albedo_color = ivory
+            stone_mat.roughness = 0.82
+            pilaster.material_override = stone_mat
+            mosque.add_child(pilaster)
 
-    # Main ribbed blue dome and four smaller roof domes.
-    _add_mosque_dome(mosque, Vector3(0, 24.0, 0), 16.0, 15.0, blue, gold)
-    for x in [-17.0, 17.0]:
-        for z in [-17.0, 17.0]:
-            _add_mosque_dome(mosque, Vector3(x, 19.5, z), 5.2, 5.8, blue.lightened(0.12), gold)
-
-    # Tall arched window panels on all four elevations.
-    for side in range(4):
-        for i in range(5):
-            var offset := -18.0 + float(i) * 9.0
-            var panel := MeshInstance3D.new()
-            var panel_mesh := BoxMesh.new()
-            panel_mesh.size = Vector3(2.8, 7.0, 0.22) if side < 2 else Vector3(0.22, 7.0, 2.8)
-            panel.mesh = panel_mesh
-            panel.position = Vector3(offset, 10.0, -29.15) if side == 0 else Vector3(offset, 10.0, 29.15) if side == 1 else Vector3(-29.15, 10.0, offset) if side == 2 else Vector3(29.15, 10.0, offset)
+            var window := MeshInstance3D.new()
+            var window_mesh := BoxMesh.new()
+            window_mesh.size = Vector3(2.35, 6.2, 0.16) if side < 2 else Vector3(0.16, 6.2, 2.35)
+            window.mesh = window_mesh
+            window.position = front_pos + Vector3.UP * 9.3 + (Vector3(0, 0, -0.10) if side == 0 else Vector3(0, 0, 0.10) if side == 1 else Vector3(-0.10, 0, 0) if side == 2 else Vector3(0.10, 0, 0))
             var glass_mat := StandardMaterial3D.new()
-            glass_mat.albedo_color = dark_glass
-            glass_mat.metallic = 0.18
-            glass_mat.roughness = 0.24
-            panel.material_override = glass_mat
-            mosque.add_child(panel)
+            glass_mat.albedo_color = glass
+            glass_mat.metallic = 0.12
+            glass_mat.roughness = 0.28
+            window.material_override = glass_mat
+            mosque.add_child(window)
 
-    # Main entrance portal and decorative layered arch.
-    _add_car_box(mosque, "Grand_Entrance_Portal", Vector3(18, 13, 1.0), Vector3(0, 7.0, 29.8), light_stone, 0.0)
-    _add_car_box(mosque, "Entrance_Door", Vector3(7.0, 8.0, 0.25), Vector3(0, 4.8, 30.45), Color(0.20, 0.16, 0.12), 0.15)
-    _add_car_box(mosque, "Entrance_Gold_Frame", Vector3(8.0, 0.32, 0.18), Vector3(0, 9.0, 30.62), gold, 0.55)
+        # Continuous decorative belt and a lower stone course.
+        var belt_size := Vector3(58.8, 0.42, 0.42) if side < 2 else Vector3(0.42, 0.42, 58.8)
+        var belt_pos := Vector3(0, 15.9, -29.35) if side == 0 else Vector3(0, 15.9, 29.35) if side == 1 else Vector3(-29.35, 15.9, 0) if side == 2 else Vector3(29.35, 15.9, 0)
+        _add_car_box(mosque, "Facade_Stone_Belt", belt_size, belt_pos, trim, 0.0)
 
-    # Four 62-metre minarets, each with three balconies and a blue crown.
-    for x in [-36.0, 36.0]:
-        for z in [-36.0, 36.0]:
+    # Monumental central entrance with nested portal frames and dark wooden doors.
+    _add_car_box(mosque, "Main_Entrance_Outer_Frame", Vector3(13.5, 12.5, 1.1), Vector3(0, 7.1, 29.8), ivory, 0.0)
+    _add_car_box(mosque, "Main_Entrance_Recess", Vector3(9.2, 9.5, 0.22), Vector3(0, 5.7, 30.42), Color(0.20, 0.17, 0.13), 0.0)
+    _add_car_box(mosque, "Main_Entrance_Door", Vector3(6.6, 8.1, 0.18), Vector3(0, 4.8, 30.58), Color(0.30, 0.22, 0.13), 0.0)
+    _add_car_box(mosque, "Portal_Gold_Trim", Vector3(10.0, 0.28, 0.16), Vector3(0, 10.6, 30.68), gold, 0.65)
+
+    # Four slender 63 m Ottoman minarets with three projecting balconies,
+    # small balcony supports, tapered upper shafts and pointed crowns.
+    for x in [-35.0, 35.0]:
+        for z in [-35.0, 35.0]:
             _add_mosque_minaret(mosque, x, z, travertine, gold)
 
-    # Low perimeter wall and courtyard corner lanterns.
-    for x in [-39.0, 39.0]:
-        _add_car_box(mosque, "Courtyard_Wall", Vector3(0.45, 1.2, 78), Vector3(x, 1.0, 0), light_stone, 0.0)
-    for z in [-39.0, 39.0]:
-        _add_car_box(mosque, "Courtyard_Wall", Vector3(78, 1.2, 0.45), Vector3(0, 1.0, z), light_stone, 0.0)
+    # Entrance forecourt and low boundary walls.
+    _add_car_box(mosque, "Forecourt_Paving", Vector3(82, 0.22, 82), Vector3(0, 0.05, 0), ivory, 0.0)
+    for x in [-41.0, 41.0]:
+        _add_car_box(mosque, "Courtyard_Wall", Vector3(0.5, 1.0, 82), Vector3(x, 0.5, 0), ivory, 0.0)
+    for z in [-41.0, 41.0]:
+        _add_car_box(mosque, "Courtyard_Wall", Vector3(82, 1.0, 0.5), Vector3(0, 0.5, z), ivory, 0.0)
 
     var mosque_body := StaticBody3D.new()
     mosque_body.name = "Mosque_Collision"
@@ -176,7 +177,7 @@ func _make_mosque_landmark() -> void:
     var hall_shape := BoxShape3D.new()
     hall_shape.size = Vector3(58, 18, 58)
     hall_collision.shape = hall_shape
-    hall_collision.position = Vector3(0, 9.8, 0)
+    hall_collision.position = Vector3(0, 9.0, 0)
     mosque_body.add_child(hall_collision)
     mosque.add_child(mosque_body)
 
@@ -185,100 +186,145 @@ func _add_mosque_dome(parent: Node3D, at: Vector3, radius: float, height: float,
     var drum := MeshInstance3D.new()
     var drum_mesh := CylinderMesh.new()
     drum_mesh.top_radius = radius * 0.78
-    drum_mesh.bottom_radius = radius * 0.88
-    drum_mesh.height = 2.2
+    drum_mesh.bottom_radius = radius * 0.92
+    drum_mesh.height = 2.0
     drum.mesh = drum_mesh
-    drum.position = at + Vector3.UP * 1.1
-    var stone_mat := StandardMaterial3D.new()
-    stone_mat.albedo_color = Color(0.88, 0.84, 0.75)
-    drum.material_override = stone_mat
+    drum.position = at + Vector3.UP
+    var stone := StandardMaterial3D.new()
+    stone.albedo_color = Color(0.87, 0.82, 0.72)
+    stone.roughness = 0.82
+    drum.material_override = stone
     parent.add_child(drum)
 
+    # Ellipsoid dome: its lower half sits inside the roof drum, leaving a smooth cap.
     var dome := MeshInstance3D.new()
     var dome_mesh := SphereMesh.new()
     dome_mesh.radius = radius
-    dome_mesh.height = height
+    dome_mesh.height = height * 2.0
     dome.mesh = dome_mesh
-    dome.position = at + Vector3.UP * (2.2 + height * 0.36)
-    dome.scale = Vector3(1.0, 0.78, 1.0)
+    dome.position = at + Vector3.UP * (1.0 + height * 0.5)
     var dome_mat := StandardMaterial3D.new()
     dome_mat.albedo_color = colour
-    dome_mat.metallic = 0.18
-    dome_mat.roughness = 0.3
+    dome_mat.metallic = 0.10
+    dome_mat.roughness = 0.38
     dome.material_override = dome_mat
     parent.add_child(dome)
 
     var finial := MeshInstance3D.new()
-    var finial_mesh := SphereMesh.new()
-    finial_mesh.radius = radius * 0.075
-    finial_mesh.height = radius * 0.16
+    var finial_mesh := CylinderMesh.new()
+    finial_mesh.top_radius = 0.025
+    finial_mesh.bottom_radius = maxf(0.12, radius * 0.07)
+    finial_mesh.height = maxf(0.8, radius * 0.22)
     finial.mesh = finial_mesh
-    finial.position = at + Vector3.UP * (height + 3.2)
+    finial.position = at + Vector3.UP * (height + 1.8)
     var finial_mat := StandardMaterial3D.new()
     finial_mat.albedo_color = gold
     finial_mat.metallic = 0.72
-    finial_mat.roughness = 0.24
+    finial_mat.roughness = 0.25
     finial.material_override = finial_mat
     parent.add_child(finial)
 
 
 func _add_mosque_minaret(parent: Node3D, x: float, z: float, stone: Color, gold: Color) -> void:
-    var tower := MeshInstance3D.new()
-    var tower_mesh := CylinderMesh.new()
-    tower_mesh.top_radius = 0.42
-    tower_mesh.bottom_radius = 1.65
-    tower_mesh.height = 62.0
-    tower.mesh = tower_mesh
-    tower.position = Vector3(x, 31.0, z)
-    var tower_mat := StandardMaterial3D.new()
-    tower_mat.albedo_color = stone
-    tower_mat.roughness = 0.68
-    tower.material_override = tower_mat
-    parent.add_child(tower)
+    var stone_mat := StandardMaterial3D.new()
+    stone_mat.albedo_color = stone
+    stone_mat.roughness = 0.72
 
-    for level in [17.0, 34.0, 49.0]:
+    # Lower base, long narrow shaft and a slightly tapered upper lantern section.
+    var base := MeshInstance3D.new()
+    var base_mesh := CylinderMesh.new()
+    base_mesh.top_radius = 1.05
+    base_mesh.bottom_radius = 1.75
+    base_mesh.height = 5.0
+    base.mesh = base_mesh
+    base.position = Vector3(x, 2.5, z)
+    base.material_override = stone_mat
+    parent.add_child(base)
+
+    var shaft := MeshInstance3D.new()
+    var shaft_mesh := CylinderMesh.new()
+    shaft_mesh.top_radius = 0.48
+    shaft_mesh.bottom_radius = 0.88
+    shaft_mesh.height = 43.0
+    shaft.mesh = shaft_mesh
+    shaft.position = Vector3(x, 26.5, z)
+    shaft.material_override = stone_mat
+    parent.add_child(shaft)
+
+    for level in [16.0, 32.0, 46.0]:
         var balcony := MeshInstance3D.new()
         var balcony_mesh := CylinderMesh.new()
-        balcony_mesh.top_radius = 2.0
-        balcony_mesh.bottom_radius = 2.0
-        balcony_mesh.height = 0.65
+        balcony_mesh.top_radius = 1.65
+        balcony_mesh.bottom_radius = 1.48
+        balcony_mesh.height = 0.48
         balcony.mesh = balcony_mesh
         balcony.position = Vector3(x, level, z)
-        var balcony_mat := StandardMaterial3D.new()
-        balcony_mat.albedo_color = gold
-        balcony_mat.metallic = 0.28
-        balcony.material_override = balcony_mat
+        balcony.material_override = stone_mat
         parent.add_child(balcony)
 
-    var crown := MeshInstance3D.new()
-    var crown_mesh := CylinderMesh.new()
-    crown_mesh.top_radius = 0.05
-    crown_mesh.bottom_radius = 0.78
-    crown_mesh.height = 5.0
-    crown.mesh = crown_mesh
-    crown.position = Vector3(x, 64.8, z)
-    var crown_mat := StandardMaterial3D.new()
-    crown_mat.albedo_color = Color(0.18, 0.31, 0.46)
-    crown_mat.metallic = 0.2
-    crown.material_override = crown_mat
-    parent.add_child(crown)
+        # Fine balustrade ring and evenly spaced stone balusters.
+        var rail := MeshInstance3D.new()
+        var rail_mesh := CylinderMesh.new()
+        rail_mesh.top_radius = 1.55
+        rail_mesh.bottom_radius = 1.55
+        rail_mesh.height = 0.12
+        rail.mesh = rail_mesh
+        rail.position = Vector3(x, level + 0.72, z)
+        var rail_mat := StandardMaterial3D.new()
+        rail_mat.albedo_color = gold
+        rail_mat.metallic = 0.35
+        rail.material_override = rail_mat
+        parent.add_child(rail)
+        for j in range(12):
+            var angle := TAU * float(j) / 12.0
+            var baluster := MeshInstance3D.new()
+            var baluster_mesh := CylinderMesh.new()
+            baluster_mesh.top_radius = 0.045
+            baluster_mesh.bottom_radius = 0.065
+            baluster_mesh.height = 0.55
+            baluster.mesh = baluster_mesh
+            baluster.position = Vector3(x + cos(angle) * 1.48, level + 0.38, z + sin(angle) * 1.48)
+            baluster.material_override = stone_mat
+            parent.add_child(baluster)
+
+    var upper := MeshInstance3D.new()
+    var upper_mesh := CylinderMesh.new()
+    upper_mesh.top_radius = 0.16
+    upper_mesh.bottom_radius = 0.52
+    upper_mesh.height = 7.0
+    upper.mesh = upper_mesh
+    upper.position = Vector3(x, 52.5, z)
+    upper.material_override = stone_mat
+    parent.add_child(upper)
+
+    var spire := MeshInstance3D.new()
+    var spire_mesh := CylinderMesh.new()
+    spire_mesh.top_radius = 0.015
+    spire_mesh.bottom_radius = 0.34
+    spire_mesh.height = 5.0
+    spire.mesh = spire_mesh
+    spire.position = Vector3(x, 58.5, z)
+    var spire_mat := StandardMaterial3D.new()
+    spire_mat.albedo_color = Color(0.17, 0.24, 0.31)
+    spire.material_override = spire_mat
+    parent.add_child(spire)
 
     var finial := MeshInstance3D.new()
     var finial_mesh := SphereMesh.new()
-    finial_mesh.radius = 0.55
-    finial_mesh.height = 1.1
+    finial_mesh.radius = 0.24
+    finial_mesh.height = 0.55
     finial.mesh = finial_mesh
-    finial.position = Vector3(x, 67.5, z)
+    finial.position = Vector3(x, 61.5, z)
     var finial_mat := StandardMaterial3D.new()
     finial_mat.albedo_color = gold
-    finial_mat.metallic = 0.7
+    finial_mat.metallic = 0.78
     finial.material_override = finial_mat
     parent.add_child(finial)
 
     var tower_body := StaticBody3D.new()
     var tower_collision := CollisionShape3D.new()
     var tower_shape := CylinderShape3D.new()
-    tower_shape.radius = 1.65
+    tower_shape.radius = 1.25
     tower_shape.height = 62.0
     tower_collision.shape = tower_shape
     tower_collision.position = Vector3(x, 31.0, z)
