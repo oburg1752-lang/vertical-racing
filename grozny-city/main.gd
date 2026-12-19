@@ -490,9 +490,24 @@ func _apply_osm_data(parsed: Dictionary) -> bool:
         if item.get("type", "") != "way" or not item.has("nodes"):
             continue
         var points: Array[Vector3] = []
-        for node_id in item.nodes:
-            if nodes.has(node_id):
-                points.append(_to_world(nodes[node_id]))
+        # Overpass responses normally contain node IDs plus separate node elements.
+        # The user's exported OSM JSON also contains a complete "geometry" array on
+        # each way; use it directly so an offline export renders even when its
+        # referenced nodes are not repeated as standalone elements.
+        if item.has("geometry") and item.geometry is Array:
+            for coordinate in item.geometry:
+                points.append(_to_world(Vector2(float(coordinate.get("lon", 0.0)), float(coordinate.get("lat", 0.0)))))
+        else:
+            for node_id in item.get("nodes", []):
+                if nodes.has(node_id):
+                    points.append(_to_world(nodes[node_id]))
+        var inside_map := false
+        for map_point in points:
+            if absf(map_point.x) <= MAP_HALF_SIZE_M and absf(map_point.z) <= MAP_HALF_SIZE_M:
+                inside_map = true
+                break
+        if not inside_map:
+            continue
         var tags: Dictionary = item.get("tags", {})
         if tags.has("highway") and points.size() >= 2:
             _make_road(points, str(tags.get("highway", "residential")))
