@@ -1,0 +1,4 @@
+Grozny City Drive
+Android ARM64 debug export preset: export_presets.cfg
+Automated validation and APK export: .github/workflows/godot-check.yml
+Map source: OpenStreetMap contributors; first launch needs internet unless the local cache is present.
