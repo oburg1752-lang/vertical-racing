@@ -953,6 +953,8 @@ func _make_building(points: Array[Vector3], tags: Dictionary, osm_id: int) -> vo
             roof.material_override = roof_mat
             map_root.add_child(roof)
     _add_building_windows(footprint, height, building.name)
+    if building_type in ["commercial", "retail", "office", "hotel"]:
+        _add_commercial_storefronts(footprint, height, building.name)
     if building_type in ["apartments", "residential", "hotel", "office"]:
         _add_building_balconies(footprint, height, building.name)
     _add_featured_building_details(footprint, height, colour_seed)
@@ -1101,6 +1103,88 @@ func _add_building_facade_details(footprint: PackedVector2Array, height: float, 
     trim.cull_mode = BaseMaterial3D.CULL_DISABLED
     detail_node.material_override = trim
     map_root.add_child(detail_node)
+
+
+func _add_commercial_storefronts(footprint: PackedVector2Array, height: float, building_name: String) -> void:
+    # Ground-floor shop glazing and sign fascia, merged into two meshes per building.
+    var glass_tool := SurfaceTool.new()
+    glass_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var trim_tool := SurfaceTool.new()
+    trim_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var center := Vector2.ZERO
+    for point in footprint:
+        center += point
+    center /= float(footprint.size())
+
+    for i in range(footprint.size()):
+        var a := footprint[i]
+        var b := footprint[(i + 1) % footprint.size()]
+        var edge := b - a
+        var length := edge.length()
+        if length < 5.0:
+            continue
+        var along := edge / length
+        var outward := ((a + b) * 0.5 - center).normalized()
+        var outward_3d := Vector3(outward.x, 0.0, outward.y)
+        var segments := clampi(int(length / 2.8), 1, 10)
+        var segment_width := length / float(segments)
+        for j in range(segments):
+            var t0 := (float(j) + 0.10) / float(segments)
+            var t1 := (float(j) + 0.90) / float(segments)
+            var p0 := a.lerp(b, t0) + outward * 0.065
+            var p1 := a.lerp(b, t1) + outward * 0.065
+            var is_door := j == segments / 2
+            var bottom := 0.12
+            var top := 2.35 if not is_door else 2.15
+            if is_door:
+                bottom = 0.0
+            var q0 := Vector3(p0.x, bottom, p0.y)
+            var q1 := Vector3(p1.x, bottom, p1.y)
+            var q2 := Vector3(p1.x, top, p1.y)
+            var q3 := Vector3(p0.x, top, p0.y)
+            _add_quad_to_tool(glass_tool, q0, q1, q2, q3)
+
+            # A narrow stone pier separates neighboring shop windows.
+            var pier_bottom := Vector3(p1.x, 0.0, p1.y)
+            var pier_top := Vector3(p1.x, 2.55, p1.y)
+            var pier_end := pier_bottom + Vector3.UP * 2.55
+            var pier_width := Vector3(along.x, 0.0, along.y) * 0.075
+            _add_quad_to_tool(trim_tool, pier_bottom - pier_width, pier_bottom + pier_width, pier_top + pier_width, pier_top - pier_width)
+
+        # Continuous sign fascia above the glazing, with a projecting canopy lip.
+        var fascia_a := Vector3(a.x, 2.48, a.y) + outward_3d * 0.09
+        var fascia_b := Vector3(b.x, 2.48, b.y) + outward_3d * 0.09
+        var fascia_top_a := fascia_a + Vector3.UP * 0.48
+        var fascia_top_b := fascia_b + Vector3.UP * 0.48
+        _add_quad_to_tool(trim_tool, fascia_a, fascia_b, fascia_top_b, fascia_top_a)
+        var canopy_a := fascia_top_a + outward_3d * 0.16
+        var canopy_b := fascia_top_b + outward_3d * 0.16
+        _add_quad_to_tool(trim_tool, fascia_top_a, fascia_top_b, canopy_b, canopy_a)
+
+    var glass_mesh := glass_tool.commit()
+    if glass_mesh != null:
+        var glass_node := MeshInstance3D.new()
+        glass_node.name = building_name + "_Shop_Glass"
+        glass_node.mesh = glass_mesh
+        var glass_mat := StandardMaterial3D.new()
+        glass_mat.albedo_color = Color(0.10, 0.22, 0.27)
+        glass_mat.metallic = 0.22
+        glass_mat.roughness = 0.18
+        glass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        glass_node.material_override = glass_mat
+        map_root.add_child(glass_node)
+
+    var trim_mesh := trim_tool.commit()
+    if trim_mesh != null:
+        var trim_node := MeshInstance3D.new()
+        trim_node.name = building_name + "_Shop_Fascia"
+        trim_node.mesh = trim_mesh
+        var trim_mat := StandardMaterial3D.new()
+        trim_mat.albedo_color = Color(0.28, 0.30, 0.31)
+        trim_mat.roughness = 0.78
+        trim_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        trim_node.material_override = trim_mat
+        map_root.add_child(trim_node)
 
 
 func _add_building_balconies(footprint: PackedVector2Array, height: float, building_name: String) -> void:
