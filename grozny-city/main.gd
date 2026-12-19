@@ -23,6 +23,10 @@ var osm_query := ""
 var osm_server_index := 0
 var cockpit_camera: Camera3D
 var camera_mode := 0 # 0 = chase, 1 = cockpit
+var camera_look_yaw := 0.0
+var camera_look_pitch := 0.0
+var camera_touch_index := -1
+const CAMERA_TOUCH_SENSITIVITY := 0.006
 var traffic_routes: Array = []
 var traffic_agents: Array = []
 var pedestrian_agents: Array = []
@@ -905,10 +909,11 @@ func _make_building(points: Array[Vector3], tags: Dictionary, osm_id: int) -> vo
     var id_label := Label3D.new()
     id_label.name = stable_building_id + "_Visible_ID"
     id_label.text = stable_building_id
-    id_label.position = Vector3(footprint_center.x, height + 1.8, footprint_center.y)
+    # Put the ID around the middle of the facade, not on the roof.
+    id_label.position = Vector3(footprint_center.x, height * 0.55, footprint_center.y)
     id_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    id_label.font_size = 64
-    id_label.pixel_size = 0.006
+    id_label.font_size = 104
+    id_label.pixel_size = 0.010
     id_label.modulate = Color(1.0, 0.91, 0.48, 1.0)
     id_label.outline_size = 10
     id_label.outline_modulate = Color(0.08, 0.07, 0.05, 1.0)
@@ -1346,8 +1351,9 @@ func _physics_process(_delta: float) -> void:
 
     # Smooth follow position and keep the horizon level while the car turns.
     if follow_camera != null and camera_mode == 0:
-        var yaw_only := Basis(Vector3.UP, player_car.global_rotation.y)
-        var camera_target := player_car.global_position + Vector3(0.0, 4.3, 0.0) + yaw_only * Vector3(0.0, 0.0, -8.8)
+        var yaw_only := Basis(Vector3.UP, player_car.global_rotation.y + camera_look_yaw)
+        var pitch_offset := Vector3(0.0, sin(camera_look_pitch) * 8.8, -cos(camera_look_pitch) * 8.8)
+        var camera_target := player_car.global_position + Vector3(0.0, 4.3, 0.0) + yaw_only * pitch_offset
         var follow_weight := 1.0 - exp(-_delta * 3.2)
         follow_camera.global_position = follow_camera.global_position.lerp(camera_target, follow_weight)
         follow_camera.look_at(player_car.global_position + Vector3(0.0, 0.85, 0.0), Vector3.UP)
@@ -1428,6 +1434,19 @@ func _add_hold_button(parent: Control, caption: String, action: String, left: fl
     parent.add_child(button)
 
 func _unhandled_input(event: InputEvent) -> void:
+    # Drag on an empty part of the screen to look around. UI driving buttons
+    # consume their own touches, so they do not rotate the camera.
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            camera_touch_index = event.index
+        elif event.index == camera_touch_index:
+            camera_touch_index = -1
+    elif event is InputEventScreenDrag and event.index == camera_touch_index:
+        camera_look_yaw = wrapf(camera_look_yaw - event.relative.x * CAMERA_TOUCH_SENSITIVITY, -PI, PI)
+        camera_look_pitch = clampf(camera_look_pitch - event.relative.y * CAMERA_TOUCH_SENSITIVITY * 0.75, -0.30, 0.48)
+        if cockpit_camera != null:
+            cockpit_camera.rotation = Vector3(camera_look_pitch, PI + camera_look_yaw, 0.0)
+
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_R:
             _respawn_vehicle()
@@ -1567,6 +1586,7 @@ func _toggle_camera() -> void:
     camera_mode = 1 - camera_mode
     if cockpit_camera != null:
         cockpit_camera.current = camera_mode == 1
+        cockpit_camera.rotation = Vector3(camera_look_pitch, PI + camera_look_yaw, 0.0)
     if follow_camera != null:
         follow_camera.current = camera_mode == 0
 
