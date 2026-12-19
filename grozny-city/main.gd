@@ -258,6 +258,16 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
         _try_next_osm_server(http, "сервер вернул пустую карту")
         return
 
+    var mapped_ways := 0
+    for candidate in parsed.elements:
+        if candidate.get("type", "") == "way":
+            var candidate_tags: Dictionary = candidate.get("tags", {})
+            if candidate_tags.has("highway") or candidate_tags.has("building"):
+                mapped_ways += 1
+    if mapped_ways == 0:
+        _try_next_osm_server(http, "в ответе нет дорог и контуров зданий")
+        return
+
     var nodes := {}
     var node_features: Array = []
     for item in parsed.elements:
@@ -300,7 +310,7 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
             node_feature.get("tags", {})
         )
 
-    status_label.text = "Грозный • квадрат 1×1 км • дорог: %d • зданий: %d" % [road_count, building_count]
+    status_label.text = "ГРОЗНЫЙ  •  улиц: %d  •  зданий: %d" % [road_count, building_count]
     http.queue_free()
 
 
@@ -433,7 +443,7 @@ func _make_road(points: Array[Vector3], kind: String) -> void:
         if delta.length() < 0.1:
             continue
         var side := Vector3(-delta.y, 0.0, delta.x).normalized() * width * 0.5
-        var lift := Vector3.UP * 0.075
+        var lift := Vector3.UP * 0.015
         # Double-sided road surface prevents disappearing strips from winding/culling.
         surface.add_vertex(a - side + lift)
         surface.add_vertex(a + side + lift)
@@ -473,11 +483,11 @@ func _make_road_markings(points: Array[Vector3], road_width: float, kind: String
         if segment_length < 2.0:
             continue
         var direction := delta / segment_length
-        var side := Vector3(-direction.y, 0.0, direction.x) * 0.075
+        var side := Vector3(-direction.y, 0.0, direction.x) * 0.055
         var cursor := 0.0
         while cursor < segment_length:
             var finish := minf(cursor + dash_length, segment_length)
-            var p0 := a + Vector3(direction.x, 0.0, direction.y) * cursor + Vector3.UP * 0.095
+            var p0 := a + Vector3(direction.x, 0.0, direction.y) * cursor + Vector3.UP * 0.045
             var p1 := a + Vector3(direction.x, 0.0, direction.y) * finish + Vector3.UP * 0.095
             marks.add_vertex(p0 - side)
             marks.add_vertex(p0 + side)
@@ -808,8 +818,8 @@ func _setup_vehicle() -> void:
     player_car.name = "VAZ_2107_Player"
     player_car.mass = 1350.0
     player_car.position = PLAYER_START
-    player_car.angular_damp = 7.0
-    player_car.linear_damp = 0.18
+    player_car.angular_damp = 8.5
+    player_car.linear_damp = 0.32
     player_car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
     player_car.center_of_mass = Vector3(0.0, -0.35, 0.0)
     add_child(player_car)
@@ -899,7 +909,7 @@ func _physics_process(_delta: float) -> void:
     player_car.engine_force = 0.0
     player_car.brake = 0.0
     var forward := player_car.global_transform.basis.z.normalized()
-    if gas_input > 0.0:
+    if gas_input > 0.0 and speed < 36.0:
         player_car.apply_central_force(forward * gas_input * 13500.0)
     if brake_input > 0.0:
         var horizontal_velocity := Vector3(player_car.linear_velocity.x, 0.0, player_car.linear_velocity.z)
@@ -908,7 +918,7 @@ func _physics_process(_delta: float) -> void:
     # Rotate the chassis directly as well; this keeps steering responsive on mobile.
     var forward_speed := player_car.linear_velocity.dot(forward)
     if absf(forward_speed) > 0.5:
-        player_car.apply_torque(Vector3.UP * steer * signf(forward_speed) * minf(absf(forward_speed), 12.0) * 220.0)
+        player_car.apply_torque(Vector3.UP * -steer * signf(forward_speed) * minf(absf(forward_speed), 12.0) * 85.0)
 
     # Smooth follow position and keep the horizon level while the car turns.
     if follow_camera != null:
