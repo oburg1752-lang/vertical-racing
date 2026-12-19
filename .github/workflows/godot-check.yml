@@ -1,0 +1,29 @@
+name: Godot validation and Android APK
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "grozny-city/**"
+      - ".github/workflows/godot-check.yml"
+
+jobs:
+  validate-and-export:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse and import Godot project
+        run: godot --headless --path grozny-city --editor --quit
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path grozny-city --export-debug "Android" "$GITHUB_WORKSPACE/build/GroznyCity-debug.apk"
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GroznyCity-Android-APK
+          path: build/GroznyCity-debug.apk
+          if-no-files-found: error
