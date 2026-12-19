@@ -260,7 +260,9 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
 
     # Remove the offline sample blocks once real OSM data is available; keep the ground.
     for child in map_root.get_children():
-        if child == fallback_ground or child == player_car:
+        # Keep BOTH the visible ground and its StaticBody collision. Removing the
+        # collision when OSM arrives made the vehicle fall through the map.
+        if child == fallback_ground or child == player_car or child.name == "Fallback_Ground":
             continue
         if child.name.begins_with("Fallback_") or child.name.begins_with("Sidewalk_") or child.name.begins_with("Lane_") or child.name.begins_with("Building_") or child.name.begins_with("Window") or child.name.begins_with("Floor_Band") or child.name.begins_with("Tree_") or child.name.begins_with("Lamp_"):
             child.queue_free()
