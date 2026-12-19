@@ -1,3 +1,4 @@
+# Rebuild after the city environment and architecture update.
 name: Godot project validation and Android build
 
 on:
