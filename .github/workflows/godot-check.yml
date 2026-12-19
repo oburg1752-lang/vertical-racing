@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - grozny-final-build
+      - grozny-real-world
     paths:
       - "grozny-city/**"
       - ".github/workflows/godot-check.yml"
