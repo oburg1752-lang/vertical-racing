@@ -19,6 +19,7 @@ var fallback_ground: MeshInstance3D
 var follow_camera: Camera3D
 var osm_query := ""
 var osm_server_index := 0
+var street_photo_count := -1
 
 func _ready() -> void:
     _setup_environment()
@@ -29,6 +30,7 @@ func _ready() -> void:
     _setup_ui()
     _make_fallback_city()
     _load_city_data()
+    _load_kartaview_data()
 
 func _setup_environment() -> void:
     var env := WorldEnvironment.new()
@@ -317,6 +319,45 @@ func _on_osm_loaded(result: int, code: int, _headers: PackedStringArray, body: P
             building_count += 1
 
     status_label.text = "Грозный • квадрат 1×1 км • дорог: %d • зданий: %d" % [road_count, building_count]
+
+
+func _load_kartaview_data() -> void:
+    # KartaView exposes public geotagged street imagery metadata. This checks coverage
+    # around the map centre; imagery is not silently copied into the game.
+    var http := HTTPRequest.new()
+    http.name = "KartaView_Coverage_Request"
+    http.timeout = 35.0
+    http.accept_gzip = true
+    add_child(http)
+    http.request_completed.connect(_on_kartaview_loaded.bind(http))
+    var url := "https://api.kartaview.org/2.0/photo/?lat=%.5f&lng=%.5f&zoomLevel=16&join=sequence&orderBy=id&orderDirection=desc" % [CENTER.y, CENTER.x]
+    var err := http.request(url, PackedStringArray(["User-Agent: GroznyCity/1.0"]))
+    if err != OK:
+        street_photo_count = -1
+
+func _on_kartaview_loaded(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, http: HTTPRequest) -> void:
+    http.queue_free()
+    if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+        street_photo_count = -1
+        return
+    var parsed = JSON.parse_string(body.get_string_from_utf8())
+    if typeof(parsed) != TYPE_DICTIONARY:
+        street_photo_count = -1
+        return
+    var result_data: Variant = parsed.get("result", {})
+    if typeof(result_data) != TYPE_DICTIONARY:
+        street_photo_count = -1
+        return
+    var photos: Variant = result_data.get("data", [])
+    if typeof(photos) != TYPE_ARRAY:
+        street_photo_count = -1
+        return
+    street_photo_count = photos.size()
+    if status_label != null:
+        var coverage_text := "уличных фото KartaView: %d" % street_photo_count
+        if street_photo_count == 0:
+            coverage_text = "KartaView: фото рядом не найдены"
+        status_label.text += " • " + coverage_text
 
 func _to_world(lonlat: Vector2) -> Vector3:
     var x := (lonlat.x - CENTER.x) * DEG_LAT * cos(deg_to_rad(CENTER.y))
@@ -848,6 +889,15 @@ func _setup_ui() -> void:
     restart_button.anchor_bottom = 0.12
     restart_button.pressed.connect(_respawn_vehicle)
     ui_root.add_child(restart_button)
+
+    var panoramas_button := Button.new()
+    panoramas_button.text = "УЛИЧНЫЕ ФОТО"
+    panoramas_button.anchor_left = 0.64
+    panoramas_button.anchor_top = 0.14
+    panoramas_button.anchor_right = 0.84
+    panoramas_button.anchor_bottom = 0.22
+    panoramas_button.pressed.connect(func(): OS.shell_open("https://kartaview.org/map/@45.69394,43.31770,16z"))
+    ui_root.add_child(panoramas_button)
 
     # Racing-game layout: steering on the lower left, pedals on the lower right.
     _add_hold_button(ui_root, "◀", "steer_left", 0.025, 0.79, 0.135, 0.97)
